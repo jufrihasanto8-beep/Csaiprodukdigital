@@ -85,7 +85,9 @@ Catatan:
 | `api/products.js` | Simpan produk |
 | `api/followup.js` | Cron: kirim ulang link yang gagal + follow up lead (maks 1x/hari, 3 hari) |
 | `api/_lib/*` | Helper: Supabase, AI, kirim WA, paket & template, prompt, penanda AI |
-| `produk.html`, `qc.html`, `pesanan.html` | Dashboard (pakai password) |
+| `produk.html`, `qc.html`, `pesanan.html` | Dashboard (pakai password), tampilan sama dengan Botwa |
+| `css/style.css`, `css/botwa-ui.css`, `js/theme.js`, `img/logo-adsy.png` | Gaya, tema terang/gelap dan logo yang disalin dari repo Botwa |
+| `css/botwa-digital.css`, `js/admin.js` | Tambahan kecil: login, sidebar Botwa Digital, toast, tabel paket |
 | `vps/README-VPS.md` | Nomor WA baru, tujuan webhook, cron |
 | `test/*.test.js` | Tes otomatis dengan database/VPS/AI palsu |
 
