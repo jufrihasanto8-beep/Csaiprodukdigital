@@ -1,54 +1,123 @@
 <!DOCTYPE html>
 <html lang="id">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pesanan</title><link rel="stylesheet" href="css/app.css"></head>
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="img/logo-adsy.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pesanan · Botwa Digital</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/botwa-ui.css">
+<link rel="stylesheet" href="css/botwa-digital.css">
+</head>
 <body>
-<main>
-  <h1>Pesanan</h1>
-  <p class="sub">Ebook gratis dan order berbayar. Order ACC yang link-nya belum terkirim bisa dikirim ulang.</p>
-  <div class="cards" id="ringkas"></div>
-  <div class="box"><div class="bh"><h2>Daftar</h2>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <select id="hari" aria-label="Periode"><option value="1">Hari ini</option><option value="7">7 hari</option><option value="30" selected>30 hari</option><option value="90">90 hari</option></select>
-      <select id="jenis" aria-label="Jenis"><option value="">Semua jenis</option><option value="berbayar">Berbayar</option><option value="gratis">Gratis</option></select>
-      <select id="st" aria-label="Status kirim"><option value="">Semua status kirim</option><option value="belum">Belum terkirim</option><option value="gagal">Gagal kirim</option><option value="terkirim">Terkirim</option></select>
-    </div></div>
-    <div class="scroll"><table class="stack"><thead><tr><th>Waktu</th><th>Customer</th><th>Produk</th><th>Paket</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody id="list"></tbody></table></div>
+<script>if(localStorage.getItem('cs_theme')==='light')document.body.classList.add('light');</script>
+<div id="toast"></div>
+<div class="app-layout">
+<div id="sidebar"></div>
+
+<div class="main-content">
+  <div class="page-header">
+    <div>
+      <h1>📦 Pesanan</h1>
+      <p>Ebook gratis dan order berbayar. Order ACC yang link-nya belum terkirim bisa dikirim ulang.</p>
+    </div>
+    <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" title="Ganti tema">🌙</button>
   </div>
-</main>
+
+  <div class="ps-page">
+    <div class="stat-grid" id="stat"></div>
+
+    <div class="tr-card-wrap">
+      <div class="tr-card-header">
+        <div class="tr-card-header-left"><h3>Daftar Pesanan</h3><div class="tr-card-sub" id="sub"></div></div>
+        <div class="tr-controls">
+          <select class="ctrl-select" id="hari" aria-label="Periode"><option value="1">Hari ini</option><option value="7">7 hari</option><option value="30" selected>30 hari</option><option value="90">90 hari</option></select>
+          <select class="ctrl-select" id="st" aria-label="Status kirim"><option value="">Semua status kirim</option><option value="belum">Belum terkirim</option><option value="gagal">Gagal kirim</option><option value="terkirim">Terkirim</option></select>
+        </div>
+      </div>
+      <div class="tr-tabs" id="tabs">
+        <button class="tr-tab active" type="button" data-jenis="">Semua</button>
+        <button class="tr-tab" type="button" data-jenis="berbayar">Berbayar</button>
+        <button class="tr-tab" type="button" data-jenis="gratis">Gratis</button>
+      </div>
+      <div class="tr-toolbar">
+        <div class="tr-search-wrap"><input class="tr-search" id="cari" placeholder="Cari nama, nomor WA, paket, ID order ADSY..." aria-label="Cari pesanan"></div>
+        <span class="tr-count" id="count"></span>
+      </div>
+      <div class="tr-list" id="list"></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script src="js/theme.js"></script>
 <script src="js/admin.js"></script>
 <script>
 {
   nav('pesanan.html');
   const $ = id => document.getElementById(id);
-  const st = { terkirim: ['Terkirim', 'b-ok'], belum: ['Belum terkirim', 'b-warn'], gagal: ['Gagal kirim', 'b-bad'] };
-  const qcl = { pending: ['Menunggu QC', 'b-warn'], rejected: ['Ditolak', 'b-bad'] };
-  async function muat() {
-    const q = new URLSearchParams({ hari: $('hari').value, jenis: $('jenis').value, status: $('st').value });
-    const d = await api('/api/orders?' + q);
-    const k = d.ringkasan;
-    $('ringkas').innerHTML = [[k.berbayar, 'order berbayar ACC'], [rp(k.omset), 'omset ACC'], [k.menunggu_qc, 'menunggu QC'], [k.gratis, 'ebook gratis terkirim'], [k.belum_terkirim, 'ACC belum terkirim']]
-      .map(([b, s]) => `<div class="card"><b>${esc(b)}</b><span>${s}</span></div>`).join('');
-    $('list').innerHTML = d.orders.length ? d.orders.map(o => {
-      const [lt, lc] = o.qc_status !== 'approved' ? (qcl[o.qc_status] || [o.qc_status, '']) : (st[o.status_kirim] || [o.status_kirim, '']);
-      const bisaUlang = o.jenis === 'berbayar' && o.qc_status === 'approved' && o.status_kirim !== 'terkirim';
-      return `<tr><td>${tgl(o.created_at)}</td><td>${esc(o.customer_nama || '-')}<br><span class="hint">${esc(o.customer_phone)}</span></td>
-        <td>${esc(o.product_nama)}<br><span class="badge">${o.jenis}</span>${o.orderadsy_id ? ` <span class="hint">${esc(o.orderadsy_id)}</span>` : ''}</td>
-        <td>${esc(o.paket_nama || '-')}</td>
-        <td>${rp(o.total)}</td>
-        <td><span class="badge ${lc}">${lt}</span>${o.kirim_error ? `<br><span class="hint">${esc(o.kirim_error)}</span>` : ''}</td>
-        <td>${bisaUlang ? `<button class="btn" type="button" data-ulang="${esc(o.id)}">Kirim ulang link</button>` : ''}</td></tr>`;
-    }).join('') : '<tr><td colspan="7" class="empty">Belum ada pesanan.</td></tr>';
+  const WARNA = ['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#ef4444'];
+  let data = { orders: [], ringkasan: {} }, jenis = '';
+
+  function badge(o) {
+    if (o.qc_status === 'pending') return '<span class="bdg bdg-transit">Menunggu QC</span>';
+    if (o.qc_status === 'rejected') return '<span class="bdg bdg-bermasalah">Ditolak</span>';
+    if (o.status_kirim === 'terkirim') return '<span class="bdg bdg-sampai">Link terkirim</span>';
+    if (o.status_kirim === 'gagal') return '<span class="bdg bdg-bermasalah">Gagal kirim</span>';
+    return '<span class="bdg bdg-menunggu">Belum terkirim</span>';
   }
+
+  function gambar() {
+    const k = data.ringkasan;
+    const kartu = [['Order ACC', k.berbayar, '✅'], ['Omset ACC', rp(k.omset), '💰'], ['Menunggu QC', k.menunggu_qc, '🧾'], ['Ebook Gratis', k.gratis, '🎁'], ['ACC Belum Terkirim', k.belum_terkirim, '⚠️']];
+    $('stat').innerHTML = kartu.map(([l, v, i]) => `<div class="stat-card"><div class="stat-label">${l}</div><div class="stat-value">${esc(v ?? 0)}</div><div class="stat-icon">${i}</div></div>`).join('');
+
+    const q = $('cari').value.trim().toLowerCase();
+    const list = data.orders.filter(o => !q || [o.customer_nama, o.customer_phone, o.paket_nama, o.orderadsy_id, o.product_nama].some(x => String(x || '').toLowerCase().includes(q)));
+    $('count').textContent = `${list.length} pesanan`;
+    $('sub').textContent = `${$('hari').selectedOptions[0].textContent} terakhir`;
+    $('list').innerHTML = list.length ? list.map((o, i) => {
+      const ulang = o.jenis === 'berbayar' && o.qc_status === 'approved' && o.status_kirim !== 'terkirim';
+      return `<div class="tr-order">
+        <div class="tr-order-top">
+          <div class="tr-order-left">
+            <div class="tr-avatar" style="background:${WARNA[i % WARNA.length]}">${esc((o.customer_nama || '?').trim().charAt(0).toUpperCase())}</div>
+            <div style="min-width:0">
+              <div class="tr-name">${esc(o.customer_nama || '-')}</div>
+              <div class="tr-phone">${esc(o.customer_phone || '')}</div>
+              <div class="tr-meta">${badge(o)}<span class="bdg ${o.jenis === 'gratis' ? 'bdg-tf' : 'bdg-dikirim'}">${o.jenis === 'gratis' ? 'Gratis' : 'Berbayar'}</span></div>
+              <div class="tr-produk">${esc(o.product_nama)} · ${esc(o.paket_nama || '-')}${o.orderadsy_id ? ` · ${esc(o.orderadsy_id)}` : ''}</div>
+              ${o.kirim_error ? `<div class="tr-produk" style="color:#f87171">${esc(o.kirim_error)}</div>` : ''}
+            </div>
+          </div>
+          <div><div class="tr-price">${rp(o.total)}</div><div class="tr-date">${tgl(o.created_at)}</div></div>
+        </div>
+        ${ulang ? `<div style="margin-top:12px;display:flex;justify-content:flex-end"><button class="btn-primary" type="button" data-ulang="${esc(o.id)}">Kirim ulang link</button></div>` : ''}
+      </div>`;
+    }).join('') : '<div class="empty">Belum ada pesanan.</div>';
+  }
+
+  async function muat() {
+    data = await api('/api/orders?' + new URLSearchParams({ hari: $('hari').value, jenis, status: $('st').value }));
+    gambar();
+  }
+
   $('list').addEventListener('click', async e => {
     const b = e.target.closest('[data-ulang]'); if (!b) return;
-    b.disabled = true; b.textContent = 'Mengirim…';
+    b.disabled = true; b.textContent = 'Mengirim...';
     try { const r = await api('/api/orders', { method: 'POST', body: { action: 'kirim-ulang', id: b.dataset.ulang } });
-      alertBox(r.status === 'terkirim' ? 'Link terkirim.' : `Belum terkirim: ${r.error || '-'}`, r.status === 'terkirim'); }
-    catch (err) { alertBox(err.message); }
+      r.status === 'terkirim' ? toast('✅ Link terkirim') : toast(`Belum terkirim: ${r.error || '-'}`, true); }
+    catch (err) { toast(err.message, true); }
     muat().catch(() => {});
   });
-  ['hari', 'jenis', 'st'].forEach(id => $(id).onchange = () => muat().catch(e => alertBox(e.message)));
+  $('tabs').addEventListener('click', e => {
+    const b = e.target.closest('[data-jenis]'); if (!b) return;
+    jenis = b.dataset.jenis;
+    document.querySelectorAll('.tr-tab').forEach(x => x.classList.toggle('active', x === b));
+    muat().catch(err => toast(err.message, true));
+  });
+  ['hari', 'st'].forEach(id => $(id).onchange = () => muat().catch(err => toast(err.message, true)));
+  $('cari').addEventListener('input', gambar);
   mulai(muat);
 }
 </script>

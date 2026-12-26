@@ -1,0 +1,41 @@
+/* Tambahan kecil di atas gaya Botwa (css/style.css + css/botwa-ui.css) */
+.page-body{flex:1;overflow-y:auto;padding:24px;background:#0d1117}
+body.light .page-body{background:#f1f5f9}
+.page-body::-webkit-scrollbar{width:4px}
+.page-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.08);border-radius:4px}
+.hint{font-size:11px;color:#64748b;margin-top:2px}
+.empty{grid-column:1/-1;text-align:center;padding:60px;color:#64748b}
+
+/* Login ala Botwa */
+#login-screen{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 50%,#0f172a 100%)}
+.login-wrap{width:100%;max-width:420px;padding:16px}
+.login-card{background:var(--white);border-radius:20px;padding:36px 32px;box-shadow:0 24px 80px rgba(0,0,0,.35)}
+.logo-area{text-align:center;margin-bottom:28px}
+.logo-icon{width:52px;height:52px;border-radius:14px;margin:0 auto 14px;display:block;object-fit:contain}
+.logo-area h1{font-size:22px;font-weight:800;color:var(--text);letter-spacing:-.5px}
+.logo-area p{font-size:13px;color:var(--text-2);margin-top:4px}
+.error-msg{background:#fee2e2;color:#991b1b;border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:14px;display:none}
+
+/* Tabel paket di modal produk */
+.pk-tbl{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px}
+.pk-tbl th{text-align:left;font-size:10px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.3px;padding:6px;border-bottom:1px solid rgba(255,255,255,.06);background:none}
+.pk-tbl td{padding:6px;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:middle}
+.pk-tbl input[type=text],.pk-tbl input[type=number],.pk-tbl input[type=url]{width:100%;font-size:12px;padding:6px 8px;background:#0d1117;border:1px solid rgba(255,255,255,.08);border-radius:6px;color:#e2e8f0;font-family:inherit}
+body.light .pk-tbl input{background:#f8fafc!important;border-color:#e2e8f0!important;color:#0f172a!important}
+body.light .pk-tbl th{border-color:#e2e8f0}
+.pk-chip{display:inline-block;font-size:11px;padding:3px 10px;border-radius:20px;margin:2px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#94a3b8}
+.pk-chip.utama{border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.08);color:#fbbf24}
+.pk-chip.tanpa-link{border-color:rgba(239,68,68,.35);color:#fca5a5}
+.check-row{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:14px;cursor:pointer}
+.check-row input{width:16px;height:16px}
+.qc-note{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12px;font-family:inherit;margin:0 16px 0;}
+.qc-warn{font-size:11px;padding:6px 10px;border-radius:8px;background:rgba(245,158,11,.1);color:#f59e0b;border:1px solid rgba(245,158,11,.25)}
+@media(max-width:800px){
+  .app-layout{flex-direction:column;height:auto;overflow:visible}
+  #sidebar{width:100%;min-width:0;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center}
+  #sidebar .sb-nav{display:flex;gap:4px;padding:6px;flex:1 1 100%;overflow-x:auto}
+  #sidebar .sb-section,#sidebar .sb-user{display:none}
+  .main-content{overflow:visible}
+  .form-row{grid-template-columns:1fr}
+  .page-body{padding:14px}
+}
