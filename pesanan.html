@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pesanan</title><link rel="stylesheet" href="css/app.css"></head>
+<body>
+<main>
+  <h1>Pesanan</h1>
+  <p class="sub">Ebook gratis dan order berbayar. Order ACC yang link-nya belum terkirim bisa dikirim ulang.</p>
+  <div class="cards" id="ringkas"></div>
+  <div class="box"><div class="bh"><h2>Daftar</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <select id="hari" aria-label="Periode"><option value="1">Hari ini</option><option value="7">7 hari</option><option value="30" selected>30 hari</option><option value="90">90 hari</option></select>
+      <select id="jenis" aria-label="Jenis"><option value="">Semua jenis</option><option value="berbayar">Berbayar</option><option value="gratis">Gratis</option></select>
+      <select id="st" aria-label="Status kirim"><option value="">Semua status kirim</option><option value="belum">Belum terkirim</option><option value="gagal">Gagal kirim</option><option value="terkirim">Terkirim</option></select>
+    </div></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Waktu</th><th>Customer</th><th>Produk</th><th>Paket</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody id="list"></tbody></table></div>
+  </div>
+</main>
+<script src="js/admin.js"></script>
+<script>
+{
+  nav('pesanan.html');
+  const $ = id => document.getElementById(id);
+  const st = { terkirim: ['Terkirim', 'b-ok'], belum: ['Belum terkirim', 'b-warn'], gagal: ['Gagal kirim', 'b-bad'] };
+  const qcl = { pending: ['Menunggu QC', 'b-warn'], rejected: ['Ditolak', 'b-bad'] };
+  async function muat() {
+    const q = new URLSearchParams({ hari: $('hari').value, jenis: $('jenis').value, status: $('st').value });
+    const d = await api('/api/orders?' + q);
+    const k = d.ringkasan;
+    $('ringkas').innerHTML = [[k.berbayar, 'order berbayar ACC'], [rp(k.omset), 'omset ACC'], [k.menunggu_qc, 'menunggu QC'], [k.gratis, 'ebook gratis terkirim'], [k.belum_terkirim, 'ACC belum terkirim']]
+      .map(([b, s]) => `<div class="card"><b>${esc(b)}</b><span>${s}</span></div>`).join('');
+    $('list').innerHTML = d.orders.length ? d.orders.map(o => {
+      const [lt, lc] = o.qc_status !== 'approved' ? (qcl[o.qc_status] || [o.qc_status, '']) : (st[o.status_kirim] || [o.status_kirim, '']);
+      const bisaUlang = o.jenis === 'berbayar' && o.qc_status === 'approved' && o.status_kirim !== 'terkirim';
+      return `<tr><td>${tgl(o.created_at)}</td><td>${esc(o.customer_nama || '-')}<br><span class="hint">${esc(o.customer_phone)}</span></td>
+        <td>${esc(o.product_nama)}<br><span class="badge">${o.jenis}</span>${o.orderadsy_id ? ` <span class="hint">${esc(o.orderadsy_id)}</span>` : ''}</td>
+        <td>${esc(o.paket_nama || '-')}</td>
+        <td>${rp(o.total)}</td>
+        <td><span class="badge ${lc}">${lt}</span>${o.kirim_error ? `<br><span class="hint">${esc(o.kirim_error)}</span>` : ''}</td>
+        <td>${bisaUlang ? `<button class="btn" type="button" data-ulang="${esc(o.id)}">Kirim ulang link</button>` : ''}</td></tr>`;
+    }).join('') : '<tr><td colspan="7" class="empty">Belum ada pesanan.</td></tr>';
+  }
+  $('list').addEventListener('click', async e => {
+    const b = e.target.closest('[data-ulang]'); if (!b) return;
+    b.disabled = true; b.textContent = 'Mengirim…';
+    try { const r = await api('/api/orders', { method: 'POST', body: { action: 'kirim-ulang', id: b.dataset.ulang } });
+      alertBox(r.status === 'terkirim' ? 'Link terkirim.' : `Belum terkirim: ${r.error || '-'}`, r.status === 'terkirim'); }
+    catch (err) { alertBox(err.message); }
+    muat().catch(() => {});
+  });
+  ['hari', 'jenis', 'st'].forEach(id => $(id).onchange = () => muat().catch(e => alertBox(e.message)));
+  mulai(muat);
+}
+</script>
+</body>
+</html>

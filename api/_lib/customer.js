@@ -1,0 +1,70 @@
+/**
+ * Customer, percakapan dan pesan.
+ */
+const { sbGet, sbPost, sbPatch } = require('./helpers');
+
+async function cariAtauBuatCustomer(waNumber, nama, replyJid) {
+  const ada = await sbGet('customers', `?wa_number=eq.${encodeURIComponent(waNumber)}&limit=1`);
+  if (ada.length) {
+    const c = ada[0];
+    const patch = {};
+    if (replyJid && c.reply_jid !== replyJid) patch.reply_jid = replyJid;
+    if (nama && (!c.nama || c.nama === c.wa_number)) patch.nama = nama;
+    if (Object.keys(patch).length) {
+      const u = await sbPatch('customers', `?id=eq.${c.id}`, patch).catch(() => []);
+      return u[0] || { ...c, ...patch };
+    }
+    return c;
+  }
+  try {
+    const r = await sbPost('customers', { wa_number: waNumber, nama: nama || null, reply_jid: replyJid || null });
+    return r[0];
+  } catch (e) {
+    // balapan 2 pesan sekaligus → ambil yang sudah dibuat
+    const lagi = await sbGet('customers', `?wa_number=eq.${encodeURIComponent(waNumber)}&limit=1`);
+    if (lagi.length) return lagi[0];
+    throw e;
+  }
+}
+
+/* Percakapan terbaru customer untuk produk ini; dibuat kalau belum ada */
+async function cariAtauBuatPercakapan(customerId, productId, sumber) {
+  const ada = await sbGet('conversations',
+    `?customer_id=eq.${customerId}&product_id=eq.${productId}&order=created_at.desc&limit=1`);
+  if (ada.length) return { conv: ada[0], baru: false };
+  const r = await sbPost('conversations', { customer_id: customerId, product_id: productId, sumber, status: 'baru', state: {} });
+  return { conv: r[0], baru: true };
+}
+
+/* Gabung state dengan versi terbaru di DB (cegah saling timpa antar request) */
+async function updateState(convId, patch, extra = {}) {
+  const fresh = await sbGet('conversations', `?id=eq.${convId}&select=state&limit=1`).catch(() => []);
+  const state = { ...(fresh[0]?.state || {}), ...patch };
+  for (const k of Object.keys(state)) if (state[k] === undefined) delete state[k];
+  await sbPatch('conversations', `?id=eq.${convId}`, { state, last_msg_at: new Date().toISOString(), ...extra });
+  return state;
+}
+
+async function simpanPesan(convId, role, isi, wamid = null) {
+  return sbPost('conv_messages', { conversation_id: convId, role, isi, wamid }, 'return=minimal')
+    .catch(e => console.error('[simpanPesan]', e.message));
+}
+
+/* Riwayat untuk AI: 20 pesan terakhir, peran customer → user, lainnya → assistant (digabung kalau berurutan) */
+async function riwayatAI(convId, limit = 20) {
+  const rows = await sbGet('conv_messages',
+    `?conversation_id=eq.${convId}&role=in.(customer,ai,cs)&order=created_at.desc&limit=${limit}&select=role,isi`);
+  const msgs = [];
+  for (const r of rows.reverse()) {
+    const role = r.role === 'customer' ? 'user' : 'assistant';
+    const isi = String(r.isi || '').trim();
+    if (!isi) continue;
+    const last = msgs[msgs.length - 1];
+    if (last && last.role === role) last.content += `\n${isi}`;
+    else msgs.push({ role, content: isi });
+  }
+  while (msgs.length && msgs[0].role !== 'user') msgs.shift();
+  return msgs;
+}
+
+module.exports = { cariAtauBuatCustomer, cariAtauBuatPercakapan, updateState, simpanPesan, riwayatAI };

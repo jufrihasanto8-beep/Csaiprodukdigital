@@ -1,0 +1,10 @@
+{
+  "name": "botwa-digital",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Botwa Digital: CS AI WhatsApp untuk ebook resep. Gratis lewat CTWA, berbayar dari order ADSY + QC transfer, link ebook dikirim per paket",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

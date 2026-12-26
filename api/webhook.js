@@ -1,0 +1,142 @@
+/**
+ * Webhook pesan masuk dari worker Baileys di VPS.
+ * Payload sama dengan Botwa: { secret, session_id, wa_number, reply_jid, push_name, msg_id,
+ *                              message, message_type, media_url, referral }
+ *
+ *  - Lead CTWA baru            → bot sapa + kirim link ebook gratis (kalau diaktifkan di produk)
+ *  - Mau beli                  → [KIRIM_LINK_ORDER] → sistem kirim link form order ADSY
+ *  - Sudah order di order ADSY → order dicari lewat nomor WA, bot bilang pembayaran sedang dicek
+ */
+const { sbGet, sbPost, sbPatch, normalizeWA, bacaBody } = require('./_lib/helpers');
+const { resolveAI, callClaude } = require('./_lib/ai');
+const { cariAtauBuatCustomer, cariAtauBuatPercakapan, updateState, simpanPesan, riwayatAI } = require('./_lib/customer');
+const { buildPrompt } = require('./_lib/prompt');
+const { bacaPenanda, hapusPenanda } = require('./_lib/markers');
+const { linkAman } = require('./_lib/paket');
+const { kirimTeks } = require('./_lib/send');
+const { kirimGratis } = require('./_lib/kirim-link');
+
+const SKIP_TYPES = ['protocolMessage', 'reactionMessage', 'senderKeyDistributionMessage', 'ephemeralMessage'];
+const AI_MODEL = process.env.AI_MODEL || 'claude-haiku-5-5';
+
+module.exports = async (req, res) => {
+  if (req.method !== 'POST') return res.status(200).json({ ok: true, service: 'webhook botwa digital' });
+  const body = await bacaBody(req);
+  if (!process.env.WEBHOOK_SECRET || body.secret !== process.env.WEBHOOK_SECRET) {
+    return res.status(200).json({ ok: false, reason: 'invalid_secret' });
+  }
+
+  try {
+    const sessionId   = body.session_id;
+    const wa_number   = normalizeWA(body.wa_number || '');
+    const reply_jid   = body.reply_jid || wa_number;
+    const msgId       = body.msg_id || null;
+    const messageType = body.message_type || 'text';
+    const referral    = body.referral || null;
+    const message     = String(body.message || '').trim();
+
+    if (SKIP_TYPES.includes(messageType)) return res.status(200).json({ ok: true, skipped: 'non_chat' });
+    if (!sessionId || !wa_number) return res.status(200).json({ ok: false, reason: 'data_kurang' });
+    if (!message && messageType === 'text') return res.status(200).json({ ok: false, reason: 'pesan_kosong' });
+
+    if (msgId) {
+      const dobel = await sbGet('conv_messages', `?wamid=eq.${encodeURIComponent(msgId)}&select=id&limit=1`);
+      if (dobel.length) return res.status(200).json({ ok: true, skipped: 'duplicate' });
+    }
+
+    const [product] = await sbGet('products', `?wa_session_id=eq.${encodeURIComponent(sessionId)}&aktif=eq.true&limit=1`);
+    if (!product) return res.status(200).json({ ok: false, reason: 'produk_tidak_ditemukan' });
+
+    const customer = await cariAtauBuatCustomer(wa_number, body.push_name || null, reply_jid);
+    const isCTWA = !!(referral?.ad_id || referral?.headline);
+    const { conv, baru: convBaru } = await cariAtauBuatPercakapan(customer.id, product.id, isCTWA ? 'ctwa' : 'inbound');
+    if (isCTWA && conv.sumber === 'inbound') {
+      await sbPatch('conversations', `?id=eq.${conv.id}`, { sumber: 'ctwa' }).catch(() => {});
+      conv.sumber = 'ctwa';
+    }
+
+    const isiSimpan = messageType === 'image' ? `[gambar]${message ? ' ' + message : ''}` : (message || `[${messageType}]`);
+    try {
+      await sbPost('conv_messages', { conversation_id: conv.id, role: 'customer', isi: isiSimpan, wamid: msgId }, 'return=minimal');
+    } catch (e) {
+      if (/duplicate|unique/i.test(e.message)) return res.status(200).json({ ok: true, skipped: 'duplicate' });
+      throw e;
+    }
+
+    const state = conv.state || {};
+    const jid = customer.reply_jid || reply_jid;
+
+    // Gambar saat order sedang dicek = biasanya bukti TF (sudah diupload di order ADSY) → jawab tetap, tanpa AI
+    if (messageType === 'image' && state.awaiting_qc) {
+      const balas = 'Terima kasih kak 🙏 Pembayarannya sedang dicek tim, link ebook-nya langsung kami kirim di chat ini begitu selesai ya.';
+      await kirimTeks(sessionId, jid, balas);
+      await simpanPesan(conv.id, 'ai', balas);
+      return res.status(200).json({ ok: true, action: 'gambar_saat_qc' });
+    }
+
+    let catatan = '';
+    if (messageType === 'image') catatan = '\n\n[SISTEM] Customer mengirim gambar. Kamu tidak bisa melihatnya; tanya dengan sopan maksud gambarnya.';
+    else if (messageType !== 'text' && !message) catatan = `\n\n[SISTEM] Customer mengirim ${messageType}. Minta dengan sopan untuk diketik saja.`;
+
+    const ai = resolveAI(product);
+    if (!ai.key) {
+      console.error('[webhook] ANTHROPIC_KEY / ai_api_key belum diset');
+      return res.status(200).json({ ok: false, reason: 'ai_key_kosong' });
+    }
+
+    // Lead CTWA pertama kali → link ebook gratis otomatis
+    const gratisOtomatis = conv.sumber === 'ctwa' && product.gratis_otomatis_ctwa
+      && linkAman(product.ebook_gratis?.link) && !state.gratis_terkirim_at && !state.awaiting_qc;
+    let prompt = buildPrompt(product, customer, conv) + catatan;
+    if (gratisOtomatis) {
+      prompt += `\n\n[SISTEM] Setelah balasanmu, sistem otomatis mengirim link ebook gratis "${product.ebook_gratis.judul}". Sapa customer, bilang hadiahnya dikirim sekarang, lalu tanya mau jualan atau masak di rumah. Jangan tulis [KIRIM_GRATIS].`;
+    }
+
+    const riwayat = await riwayatAI(conv.id);
+    if (!riwayat.length) riwayat.push({ role: 'user', content: message || '[gambar]' });
+    const jawaban = await callClaude(prompt, riwayat, AI_MODEL, ai.key, ai.base, ai.fallback);
+    if (!jawaban) return res.status(200).json({ ok: false, reason: 'ai_gagal' });
+
+    const tanda = bacaPenanda(jawaban);
+    const teks = hapusPenanda(jawaban);
+    const patch = {};
+
+    if (teks) {
+      await kirimTeks(sessionId, jid, teks);
+      await simpanPesan(conv.id, 'ai', teks);
+    }
+
+    if ((tanda.kirimGratis || gratisOtomatis) && !state.gratis_terkirim_at) {
+      try {
+        const g = await kirimGratis({ product, conv, customer, sessionId });
+        if (g.ok) {
+          patch.gratis_terkirim_at = new Date().toISOString();
+          await simpanPesan(conv.id, 'sistem', g.teks);
+        } else console.log(`[gratis] tidak dikirim: ${g.alasan}`);
+      } catch (e) {
+        console.error('[gratis] gagal kirim:', e.message);
+        await simpanPesan(conv.id, 'sistem', `⚠️ Link ebook gratis gagal dikirim: ${e.message}`);
+      }
+    }
+
+    // Link order hanya kalau order sebelumnya tidak sedang dicek
+    if (tanda.linkOrder && !state.awaiting_qc) {
+      const link = linkAman(product.link_order);
+      if (link) {
+        const pesan = `Ini link order-nya kak 😊\n${link}\n\nSetelah transfer dan upload bukti di sana, link ebook-nya kami kirim di chat ini begitu pembayarannya dicek 🙏`;
+        await kirimTeks(sessionId, jid, pesan);
+        await simpanPesan(conv.id, 'sistem', pesan);
+        patch.link_order_at = new Date().toISOString();
+      } else {
+        await simpanPesan(conv.id, 'sistem', '⚠️ Link order produk belum diisi di dashboard');
+      }
+    }
+    if (tanda.batal) patch.is_cancelled = true;
+
+    await updateState(conv.id, patch, { status: conv.status === 'baru' ? 'aktif' : conv.status });
+    return res.status(200).json({ ok: true, action: 'ai_reply', penanda: tanda, conv_baru: convBaru });
+  } catch (e) {
+    console.error('[webhook] error:', e);
+    return res.status(200).json({ ok: false, error: e.message });
+  }
+};

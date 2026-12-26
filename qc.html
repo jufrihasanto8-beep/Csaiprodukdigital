@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="id">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QC transfer</title><link rel="stylesheet" href="css/app.css">
+<style>.qc{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:16px;padding:16px;border-top:1px solid var(--line)}
+.qc img{width:100%;border-radius:8px;border:1px solid var(--line);background:var(--field);cursor:zoom-in}
+.qc .aksi{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+@media(max-width:600px){.qc{grid-template-columns:minmax(0,1fr)}}</style></head>
+<body>
+<main>
+  <h1>QC transfer</h1>
+  <p class="sub">Order berbayar dari order ADSY. ACC = bot kirim link paket ke WA customer. Tolak = customer diberi tahu transfer belum masuk.</p>
+  <div class="box"><div class="bh"><h2 id="judul">Menunggu dicek</h2>
+    <select id="status" aria-label="Status" style="max-width:200px"><option value="pending">Menunggu dicek</option><option value="approved">Sudah ACC</option><option value="rejected">Ditolak</option><option value="all">Semua</option></select></div>
+    <div id="list"><p class="empty">Memuat…</p></div></div>
+</main>
+<script src="js/admin.js"></script>
+<script>
+{
+  nav('qc.html');
+  const $ = id => document.getElementById(id);
+  const label = { pending: ['Menunggu', 'b-warn'], approved: ['ACC', 'b-ok'], rejected: ['Ditolak', 'b-bad'] };
+
+  async function muat() {
+    const rows = await api('/api/qc?status=' + $('status').value);
+    $('judul').textContent = $('status').selectedOptions[0].textContent + ` (${rows.length})`;
+    $('list').innerHTML = rows.length ? rows.map(r => {
+      const [lt, lc] = label[r.qc_status] || [r.qc_status, ''];
+      const kirim = r.qc_status === 'approved' ? (r.status_kirim === 'terkirim' ? '<span class="badge b-ok">Link terkirim</span>' : `<span class="badge b-bad">Link belum terkirim</span> <span class="hint">${esc(r.kirim_error || '')}</span>`) : '';
+      return `<div class="qc" data-id="${esc(r.id)}">
+        <div>${r.bukti_url ? `<a href="${esc(r.bukti_url)}" target="_blank" rel="noopener"><img src="${esc(r.bukti_url)}" alt="Bukti transfer ${esc(r.customer_nama)}" referrerpolicy="no-referrer"></a><p class="hint"><a href="${esc(r.bukti_url)}" target="_blank" rel="noopener">Buka bukti di tab baru</a></p>` : '<p class="hint">Tanpa foto bukti</p>'}</div>
+        <div>
+          <p style="margin:0 0 6px"><b>${esc(r.customer_nama || r.customer_phone)}</b> · ${esc(r.customer_phone)} <span class="badge ${lc}">${lt}</span> ${kirim}</p>
+          <p style="margin:0 0 6px">${esc(r.product_nama)} · <b>${esc(r.paket_nama)}</b> · <b>${rp(r.total)}</b></p>
+          <p class="hint" style="margin:0 0 6px">Order ADSY ${esc(r.orderadsy_id || '-')} · masuk ${tgl(r.created_at)}${r.qc_at ? ' · dicek ' + tgl(r.qc_at) : ''}${r.qc_note ? ' · ' + esc(r.qc_note) : ''}</p>
+          ${r.catatan ? `<p style="margin:0 0 6px"><span class="badge b-warn">⚠️ ${esc(r.catatan)}</span></p>` : ''}
+          ${r.qc_status === 'pending' ? `<div class="aksi">
+            <input placeholder="Catatan (opsional)" data-note aria-label="Catatan QC" style="max-width:260px">
+            <button class="btnp" type="button" data-aksi="approve">ACC &amp; kirim link</button>
+            <button class="btnd" type="button" data-aksi="reject">Tolak</button>
+            <span class="msg" data-msg></span></div>` : ''}
+        </div></div>`;
+    }).join('') : '<p class="empty">Tidak ada data.</p>';
+  }
+
+  $('list').addEventListener('click', async e => {
+    const b = e.target.closest('[data-aksi]'); if (!b) return;
+    const box = b.closest('.qc'), msg = box.querySelector('[data-msg]');
+    box.querySelectorAll('button').forEach(x => x.disabled = true);
+    msg.className = 'msg'; msg.textContent = b.dataset.aksi === 'approve' ? 'Mengirim link ke customer…' : 'Mengirim pesan ke customer…';
+    try {
+      const r = await api('/api/qc', { method: 'POST', body: { action: b.dataset.aksi, id: box.dataset.id, note: box.querySelector('[data-note]').value } });
+      msg.className = 'msg ok';
+      msg.textContent = b.dataset.aksi === 'approve'
+        ? (r.kirim?.status === 'terkirim' ? 'ACC. Link terkirim ke customer.' : `ACC, tapi link belum terkirim: ${r.kirim?.error || '-'}. Dicoba lagi otomatis, atau lewat halaman Pesanan.`)
+        : 'Ditolak. Customer sudah diberi tahu.';
+      setTimeout(muat, 2500);
+    } catch (err) { msg.className = 'msg bad'; msg.textContent = err.message; box.querySelectorAll('button').forEach(x => x.disabled = false); }
+  });
+  $('status').onchange = () => muat().catch(e => alertBox(e.message));
+  mulai(muat);
+}
+</script>
+</body>
+</html>

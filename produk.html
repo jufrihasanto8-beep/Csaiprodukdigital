@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Produk digital</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main>
+  <h1>Produk digital</h1>
+  <p class="sub">1 produk = 1 nomor WA. Order berbayar masuk dari order ADSY lewat kode produk, lalu dicek di halaman QC.</p>
+
+  <div class="box"><div class="bh"><h2>Pilih produk</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;flex:1;justify-content:flex-end">
+      <select id="pilih-produk" aria-label="Pilih produk" style="max-width:320px"></select>
+      <button class="btn" type="button" id="baru">+ Produk baru</button>
+    </div></div></div>
+
+  <form class="box" id="form" autocomplete="off">
+    <div class="bh"><h2 id="judul-form">Produk baru</h2></div>
+    <div class="bb">
+      <div class="row">
+        <div class="fg"><label for="f-nama">Nama produk</label><input id="f-nama" required></div>
+        <div class="fg"><label for="f-kode">Kode produk di order ADSY</label><input id="f-kode" placeholder="sama persis dengan di order ADSY"></div>
+        <div class="fg"><label for="f-aktif">Status</label><select id="f-aktif"><option value="true">Aktif</option><option value="false">Nonaktif</option></select></div>
+      </div>
+      <div class="row">
+        <div class="fg"><label for="f-session">WA session id (VPS)</label><input id="f-session" placeholder="nama session worker di VPS"></div>
+        <div class="fg"><label for="f-linkorder">Link form order ADSY</label><input id="f-linkorder" type="url" placeholder="https://orderadsy.vercel.app/..."><span class="hint">Dikirim bot ke lead CTWA yang mau beli.</span></div>
+      </div>
+
+      <div class="sec">
+        <h3>Paket &amp; link ebook</h3>
+        <p class="hint">Setelah order di-ACC, bot mengirim link sesuai paket yang dibeli. Kode paket harus sama dengan yang dikirim order ADSY. ⭐ = paket yang ditawarkan duluan.</p>
+        <div class="scroll"><table class="stack"><thead><tr><th>Kode</th><th>Nama paket</th><th>Harga (Rp)</th><th>Link ebook</th><th>Isi singkat</th><th>⭐</th><th></th></tr></thead><tbody id="paket"></tbody></table></div>
+        <button class="btn" type="button" id="add-paket" style="margin-top:8px">+ Paket</button>
+      </div>
+
+      <div class="sec">
+        <h3>Ebook gratis (jalur CTWA)</h3>
+        <p class="hint">Dikirim sekali per customer, berupa link. Kalau dicentang, lead dari iklan CTWA langsung dikirimi di balasan pertama.</p>
+        <div class="row">
+          <div class="fg"><label for="g-judul">Judul</label><input id="g-judul"></div>
+          <div class="fg"><label for="g-link">Link ebook gratis</label><input id="g-link" type="url" placeholder="https://drive.google.com/..."></div>
+        </div>
+        <label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="f-auto"> Kirim otomatis ke lead CTWA baru</label>
+        <div class="fg"><label for="f-pesan-gratis">Pesan ebook gratis ({nama}, {judul}, {link})</label><textarea id="f-pesan-gratis" rows="3"></textarea></div>
+      </div>
+
+      <div class="sec">
+        <h3>Setelah ACC</h3>
+        <div class="fg"><label for="f-pengantar">Pesan berisi link paket ({nama}, {paket}, {link}, {total})</label><textarea id="f-pengantar" rows="4"></textarea></div>
+        <div class="row">
+          <div class="fg"><label for="f-qc">Grup WA notif order masuk (opsional)</label><input id="f-qc" placeholder="1203...@g.us"></div>
+          <div class="fg"><label for="f-recap">Grup WA rekap ACC (opsional)</label><input id="f-recap" placeholder="1203...@g.us"></div>
+        </div>
+      </div>
+
+      <div class="fg"><label for="f-knowledge">Product knowledge (isi ebook, format, FAQ)</label><textarea id="f-knowledge" rows="5"></textarea></div>
+      <div class="row">
+        <div class="fg"><label for="f-persona">Nama persona CS</label><input id="f-persona"></div>
+        <div class="fg"><label for="f-gaya">Gaya persona</label><input id="f-gaya"></div>
+      </div>
+      <div class="row">
+        <div class="fg"><label for="f-provider">AI provider</label><select id="f-provider"><option value="">Anthropic (env ANTHROPIC_KEY)</option><option value="mwapi">MWAPI</option><option value="fableai">FableAI</option></select></div>
+        <div class="fg"><label for="f-aikey">API key produk (opsional)</label><input id="f-aikey" type="password" autocomplete="off" placeholder="kosong = pakai env"></div>
+      </div>
+    </div>
+    <div class="bh" style="border-top:1px solid var(--line);border-bottom:0">
+      <span class="msg" id="msg" role="status"></span>
+      <button class="btnd" type="button" id="hapus" hidden>Hapus produk</button>
+      <button class="btnp" type="submit" id="simpan">Simpan</button>
+    </div>
+  </form>
+</main>
+<script src="js/admin.js"></script>
+<script>
+{
+  nav('produk.html');
+  const $ = id => document.getElementById(id);
+  let produk = [], p = null, paket = [];
+  const kosong = () => ({ nama: '', aktif: true,
+    paket: [{ kode: 'A', nama: 'Paket 5 Resep', harga: 99000, link: '', prioritas: true }],
+    ebook_gratis: null, gratis_otomatis_ctwa: true,
+    pesan_gratis: 'Ini ebook gratis buat kakak: *{judul}* 🎁\n{link}\nSemoga bermanfaat ya kak 🙏',
+    pesan_pengantar: 'Halo kak {nama}, pembayarannya sudah kami cek ✅\nIni link *{paket}* kakak:\n{link}\nSimpan link-nya ya kak. Selamat mencoba 🙏',
+    persona_cs_nama: 'Sari', persona_cs_gaya: 'ramah, semangat, paham usaha kuliner' });
+
+  function isi(prod) {
+    p = prod; paket = (prod.paket || []).map(x => ({ ...x }));
+    $('judul-form').textContent = prod.id ? `Edit: ${prod.nama}` : 'Produk baru';
+    $('f-nama').value = prod.nama || ''; $('f-kode').value = prod.kode_orderadsy || ''; $('f-aktif').value = String(prod.aktif !== false);
+    $('f-session').value = prod.wa_session_id || ''; $('f-linkorder').value = prod.link_order || '';
+    $('g-judul').value = prod.ebook_gratis?.judul || ''; $('g-link').value = prod.ebook_gratis?.link || '';
+    $('f-auto').checked = prod.gratis_otomatis_ctwa !== false; $('f-pesan-gratis').value = prod.pesan_gratis || '';
+    $('f-pengantar').value = prod.pesan_pengantar || '';
+    $('f-qc').value = prod.qc_group_jid || ''; $('f-recap').value = prod.recap_group_jid || '';
+    $('f-knowledge').value = prod.product_knowledge || ''; $('f-persona').value = prod.persona_cs_nama || ''; $('f-gaya').value = prod.persona_cs_gaya || '';
+    $('f-provider').value = prod.ai_provider || ''; $('f-aikey').value = prod.ai_api_key || '';
+    $('hapus').hidden = !prod.id;
+    gambarPaket();
+  }
+
+  function gambarPaket() {
+    $('paket').innerHTML = paket.map((x, i) => `<tr>
+      <td style="width:80px"><input data-p="${i}" data-k="kode" value="${esc(x.kode)}" aria-label="Kode paket ${i + 1}"></td>
+      <td><input data-p="${i}" data-k="nama" value="${esc(x.nama)}" aria-label="Nama paket ${i + 1}"></td>
+      <td style="width:120px"><input type="number" min="0" data-p="${i}" data-k="harga" value="${esc(x.harga)}" aria-label="Harga paket ${i + 1}"></td>
+      <td><input type="url" data-p="${i}" data-k="link" value="${esc(x.link)}" placeholder="https://..." aria-label="Link ebook paket ${i + 1}"></td>
+      <td><input data-p="${i}" data-k="isi" value="${esc(x.isi)}" aria-label="Isi paket ${i + 1}"></td>
+      <td><input type="checkbox" data-p="${i}" data-k="prioritas" ${x.prioritas ? 'checked' : ''} aria-label="Paket utama"></td>
+      <td><button class="btnd" type="button" data-hapus-paket="${i}">Hapus</button></td></tr>`).join('');
+  }
+
+  $('paket').addEventListener('input', e => { const t = e.target; if (t.dataset.p) paket[t.dataset.p][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; });
+  $('paket').addEventListener('click', e => { const i = e.target.dataset.hapusPaket; if (i !== undefined) { paket.splice(+i, 1); gambarPaket(); } });
+  $('add-paket').onclick = () => { paket.push({ kode: '', nama: '', harga: '', link: '' }); gambarPaket(); };
+
+  function pesan(t, ok) { $('msg').textContent = t; $('msg').className = 'msg ' + (ok ? 'ok' : 'bad'); }
+
+  $('form').onsubmit = async e => {
+    e.preventDefault();
+    $('simpan').disabled = true;
+    const gJudul = $('g-judul').value.trim(), gLink = $('g-link').value.trim();
+    const data = {
+      id: p?.id, nama: $('f-nama').value.trim(), kode_orderadsy: $('f-kode').value.trim(), aktif: $('f-aktif').value === 'true',
+      wa_session_id: $('f-session').value.trim(), link_order: $('f-linkorder').value.trim(), paket,
+      ebook_gratis: (gJudul || gLink) ? { judul: gJudul, link: gLink } : null,
+      gratis_otomatis_ctwa: $('f-auto').checked, pesan_gratis: $('f-pesan-gratis').value, pesan_pengantar: $('f-pengantar').value,
+      qc_group_jid: $('f-qc').value.trim(), recap_group_jid: $('f-recap').value.trim(),
+      product_knowledge: $('f-knowledge').value, persona_cs_nama: $('f-persona').value.trim(), persona_cs_gaya: $('f-gaya').value.trim(),
+      ai_provider: $('f-provider').value, ai_api_key: $('f-aikey').value,
+    };
+    try {
+      const r = await api('/api/products', { method: 'POST', body: { action: 'simpan', product: data } });
+      await muat(r.product.id);
+      const tanpaLink = paket.filter(x => !String(x.link || '').trim()).length;
+      pesan(tanpaLink ? `Tersimpan. ${tanpaLink} paket belum ada link-nya.` : 'Tersimpan.', true);
+    } catch (err) { pesan(err.message); }
+    $('simpan').disabled = false;
+  };
+
+  $('hapus').onclick = async () => {
+    if (!p?.id) return;
+    if ($('hapus').dataset.yakin !== '1') { $('hapus').dataset.yakin = '1'; $('hapus').textContent = 'Klik lagi untuk hapus'; return; }
+    try { await api('/api/products', { method: 'POST', body: { action: 'hapus', id: p.id } }); await muat(); pesan('Produk dihapus.', true); }
+    catch (err) { pesan(err.message); }
+    $('hapus').dataset.yakin = ''; $('hapus').textContent = 'Hapus produk';
+  };
+
+  $('baru').onclick = () => { $('pilih-produk').value = ''; isi(kosong()); };
+  $('pilih-produk').onchange = e => { const x = produk.find(y => y.id === e.target.value); isi(x || kosong()); };
+
+  async function muat(pilihId) {
+    produk = await api('/api/products');
+    $('pilih-produk').innerHTML = '<option value="">— pilih —</option>' + produk.map(x => `<option value="${esc(x.id)}">${esc(x.nama)}${x.aktif ? '' : ' (nonaktif)'}</option>`).join('');
+    const x = produk.find(y => y.id === pilihId) || produk[0];
+    if (x) { $('pilih-produk').value = x.id; isi(x); } else isi(kosong());
+  }
+  mulai(() => muat());
+}
+</script>
+</body>
+</html>
