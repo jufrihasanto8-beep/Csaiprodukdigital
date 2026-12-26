@@ -39,3 +39,40 @@ body.light .pk-tbl th{border-color:#e2e8f0}
   .form-row{grid-template-columns:1fr}
   .page-body{padding:14px}
 }
+
+/* Halaman masuk / daftar */
+.auth-alt{text-align:center;font-size:13px;color:var(--text-2);margin-top:16px}
+.auth-alt a{color:#3b82f6;font-weight:600;text-decoration:none}
+.login-card .form-group input{width:100%}
+.ok-msg{background:#dcfce7;color:#166534;border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:14px}
+
+/* Banner status workspace */
+.ws-banner{border-radius:10px;padding:12px 14px;font-size:13px;margin-bottom:16px;border:1px solid}
+.ws-banner.pending{background:rgba(245,158,11,.1);color:#f59e0b;border-color:rgba(245,158,11,.3)}
+.ws-banner.suspend{background:rgba(239,68,68,.1);color:#f87171;border-color:rgba(239,68,68,.3)}
+
+/* Workspace & superadmin */
+.ws-card{background:#161b22;border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:18px;margin-bottom:16px}
+body.light .ws-card{background:#fff;border-color:#e2e8f0}
+.ws-card h3{font-size:14px;font-weight:700;margin-bottom:4px;color:#e2e8f0}
+body.light .ws-card h3{color:#0f172a}
+.ws-card .section-desc{margin-bottom:12px}
+.ws-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,.05);flex-wrap:wrap}
+body.light .ws-row{border-color:#eef2f7}
+.ws-row:first-of-type{border-top:none}
+.ws-row .grow{flex:1;min-width:180px}
+.ws-nama{font-size:13px;font-weight:600;color:#e2e8f0}
+body.light .ws-nama{color:#0f172a}
+.ws-sub{font-size:11px;color:#64748b;margin-top:2px}
+.st-badge{font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px}
+.st-badge.aktif{background:rgba(34,197,94,.12);color:#22c55e}
+.st-badge.pending{background:rgba(245,158,11,.12);color:#f59e0b}
+.st-badge.suspend{background:rgba(239,68,68,.12);color:#f87171}
+.secret-box{font-family:monospace;font-size:12px;padding:10px 12px;border-radius:8px;background:#0d1117;border:1px dashed rgba(59,130,246,.5);color:#93c5fd;word-break:break-all;margin-top:10px}
+body.light .secret-box{background:#eff6ff;color:#1d4ed8}
+.inline-form{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:8px;align-items:end}
+.inline-form input,.sesi-input{width:100%;font-size:12px;padding:8px 10px;background:#0d1117;border:1px solid rgba(255,255,255,.08);border-radius:8px;color:#e2e8f0;font-family:inherit}
+body.light .inline-form input,body.light .sesi-input{background:#f8fafc;border-color:#e2e8f0;color:#0f172a}
+.produk-sesi{display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap;width:100%}
+.produk-sesi .sesi-input{max-width:220px}
+@media(max-width:800px){.inline-form{grid-template-columns:1fr}}

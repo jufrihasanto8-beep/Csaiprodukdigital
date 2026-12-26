@@ -1,11 +1,11 @@
 /**
- * QC order berbayar dari order ADSY (dashboard, perlu password).
+ * QC order berbayar dari order ADSY (dashboard, login; owner dan CS). Semua data dibatasi workspace yang login.
  *  GET  ?status=pending|approved|rejected|all  → daftar order berbayar + link bukti TF
  *  POST {action:'approve', id, note}           → kirim link paket ke WA customer
  *  POST {action:'reject',  id, note}           → beri tahu customer transfer belum masuk
  */
 const { sbGet, sbPatch, bacaBody, rp } = require('./_lib/helpers');
-const { tolakKalauBukanAdmin } = require('./_lib/admin');
+const { wajibLogin, tolakKalauBelumAktif, grupNotif } = require('./_lib/auth');
 const { kirimTeks } = require('./_lib/send');
 const { kirimOrder } = require('./_lib/kirim-link');
 const { updateState, simpanPesan } = require('./_lib/customer');
@@ -13,40 +13,43 @@ const { updateState, simpanPesan } = require('./_lib/customer');
 const UUID = /^[0-9a-f-]{36}$/i;
 
 /* Setelah satu order selesai dicek: masih ada order lain yang pending di percakapan ini? */
-async function rapikanState(convId, patch) {
-  const sisa = await sbGet('orders', `?conversation_id=eq.${convId}&qc_status=eq.pending&select=id&limit=1`).catch(() => []);
+async function rapikanState(wsId, convId, patch) {
+  const sisa = await sbGet('orders', `?workspace_id=eq.${wsId}&conversation_id=eq.${convId}&qc_status=eq.pending&select=id&limit=1`).catch(() => []);
   await updateState(convId, { ...patch, awaiting_qc: sisa.length > 0, order_pending_id: sisa[0]?.id });
 }
 
 module.exports = async (req, res) => {
-  if (tolakKalauBukanAdmin(req, res)) return;
+  const s = await wajibLogin(req, res); if (!s) return;
+  const W = s.workspace.id;
   try {
     if (req.method === 'GET') {
       const st = String(req.query?.status || 'pending');
       const filter = ['pending', 'approved', 'rejected'].includes(st) ? `&qc_status=eq.${st}` : '';
-      return res.status(200).json(await sbGet('orders', `?jenis=eq.berbayar&order=created_at.desc&limit=100${filter}`));
+      return res.status(200).json(await sbGet('orders', `?workspace_id=eq.${W}&jenis=eq.berbayar&order=created_at.desc&limit=100${filter}`));
     }
 
     const b = await bacaBody(req);
     if (!UUID.test(b.id || '')) return res.status(400).json({ error: 'id tidak valid' });
+    // ACC / tolak mengirim WA → workspace harus aktif
+    if (tolakKalauBelumAktif(s, res)) return;
 
     if (b.action === 'approve') {
       // Ubah status hanya kalau masih pending → tekan 2x tidak kirim dobel
-      const upd = await sbPatch('orders', `?id=eq.${b.id}&jenis=eq.berbayar&qc_status=eq.pending`, {
+      const upd = await sbPatch('orders', `?id=eq.${b.id}&workspace_id=eq.${W}&jenis=eq.berbayar&qc_status=eq.pending`, {
         qc_status: 'approved', qc_at: new Date().toISOString(), qc_note: b.note || null,
       });
-      if (!upd.length) return res.status(409).json({ error: 'Order ini sudah diproses' });
+      if (!upd.length) return res.status(409).json({ error: 'Order ini sudah diproses atau tidak ada' });
       const o = upd[0];
       const [customer] = await sbGet('customers', `?id=eq.${o.customer_id}&limit=1`);
       if (customer) {
         await sbPatch('customers', `?id=eq.${customer.id}`, { total_order: (customer.total_order || 0) + 1, last_order_at: new Date().toISOString() }).catch(() => {});
       }
-      if (o.conversation_id) await rapikanState(o.conversation_id, { order_terakhir_at: new Date().toISOString(), paket_nama: o.paket_nama, ditolak_at: undefined });
+      if (o.conversation_id) await rapikanState(W, o.conversation_id, { order_terakhir_at: new Date().toISOString(), paket_nama: o.paket_nama, ditolak_at: undefined });
 
       const kirim = await kirimOrder(o.id);
 
       const [product] = await sbGet('products', `?id=eq.${o.product_id}&limit=1`);
-      const grup = product?.recap_group_jid || process.env.RECAP_GROUP_JID;
+      const grup = grupNotif(product, 'recap');
       if (grup && product?.wa_session_id) {
         const rekap = `✅ Order digital ACC\n${o.product_nama} · ${o.paket_nama}\n${o.customer_nama} · ${o.customer_phone}\n${rp(o.total)} · ${kirim.status === 'terkirim' ? 'link terkirim' : 'link BELUM terkirim: ' + (kirim.error || '')}`;
         await kirimTeks(product.wa_session_id, grup, rekap).catch(e => console.error('[qc] rekap grup gagal:', e.message));
@@ -55,12 +58,12 @@ module.exports = async (req, res) => {
     }
 
     if (b.action === 'reject') {
-      const upd = await sbPatch('orders', `?id=eq.${b.id}&jenis=eq.berbayar&qc_status=eq.pending`, {
+      const upd = await sbPatch('orders', `?id=eq.${b.id}&workspace_id=eq.${W}&jenis=eq.berbayar&qc_status=eq.pending`, {
         qc_status: 'rejected', qc_at: new Date().toISOString(), qc_note: b.note || null,
       });
-      if (!upd.length) return res.status(409).json({ error: 'Order ini sudah diproses' });
+      if (!upd.length) return res.status(409).json({ error: 'Order ini sudah diproses atau tidak ada' });
       const o = upd[0];
-      if (o.conversation_id) await rapikanState(o.conversation_id, { ditolak_at: new Date().toISOString() });
+      if (o.conversation_id) await rapikanState(W, o.conversation_id, { ditolak_at: new Date().toISOString() });
       const [customer] = await sbGet('customers', `?id=eq.${o.customer_id}&limit=1`);
       const [product] = await sbGet('products', `?id=eq.${o.product_id}&limit=1`);
       if (customer && product?.wa_session_id) {

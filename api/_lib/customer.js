@@ -3,8 +3,11 @@
  */
 const { sbGet, sbPost, sbPatch } = require('./helpers');
 
-async function cariAtauBuatCustomer(waNumber, nama, replyJid) {
-  const ada = await sbGet('customers', `?wa_number=eq.${encodeURIComponent(waNumber)}&limit=1`);
+/* Customer dipisah per workspace: nomor yang sama di 2 bisnis = 2 data customer */
+async function cariAtauBuatCustomer(workspaceId, waNumber, nama, replyJid) {
+  if (!workspaceId) throw new Error('workspace_id wajib');
+  const cari = `?workspace_id=eq.${workspaceId}&wa_number=eq.${encodeURIComponent(waNumber)}&limit=1`;
+  const ada = await sbGet('customers', cari);
   if (ada.length) {
     const c = ada[0];
     const patch = {};
@@ -17,22 +20,22 @@ async function cariAtauBuatCustomer(waNumber, nama, replyJid) {
     return c;
   }
   try {
-    const r = await sbPost('customers', { wa_number: waNumber, nama: nama || null, reply_jid: replyJid || null });
+    const r = await sbPost('customers', { workspace_id: workspaceId, wa_number: waNumber, nama: nama || null, reply_jid: replyJid || null });
     return r[0];
   } catch (e) {
     // balapan 2 pesan sekaligus → ambil yang sudah dibuat
-    const lagi = await sbGet('customers', `?wa_number=eq.${encodeURIComponent(waNumber)}&limit=1`);
+    const lagi = await sbGet('customers', cari);
     if (lagi.length) return lagi[0];
     throw e;
   }
 }
 
 /* Percakapan terbaru customer untuk produk ini; dibuat kalau belum ada */
-async function cariAtauBuatPercakapan(customerId, productId, sumber) {
+async function cariAtauBuatPercakapan(workspaceId, customerId, productId, sumber) {
   const ada = await sbGet('conversations',
     `?customer_id=eq.${customerId}&product_id=eq.${productId}&order=created_at.desc&limit=1`);
   if (ada.length) return { conv: ada[0], baru: false };
-  const r = await sbPost('conversations', { customer_id: customerId, product_id: productId, sumber, status: 'baru', state: {} });
+  const r = await sbPost('conversations', { workspace_id: workspaceId, customer_id: customerId, product_id: productId, sumber, status: 'baru', state: {} });
   return { conv: r[0], baru: true };
 }
 

@@ -12,6 +12,23 @@ Customer isi form di order ADSY, transfer, upload bukti di sana → server order
 
 Order tersambung ke chat lewat **nomor WA** yang diisi di order ADSY.
 
+## Akun & workspace (bisa dijual ke bisnis lain)
+
+Setiap pembeli daftar sendiri di `/daftar.html` dan dapat **workspace** sendiri. Semua data (produk, customer, chat, order, QC, follow up) dipisah per workspace, jadi bisnis A tidak bisa melihat data bisnis B.
+
+| Peran | Bisa apa |
+|---|---|
+| **Superadmin** (pemilik platform) | Lihat semua workspace di `superadmin.html`, aktifkan / suspend, pasang nomor WA (session VPS) ke produk, password sementara untuk owner yang lupa |
+| **Owner** (yang daftar) | Atur produk, bikin secret order, tambah / hapus CS, QC, pesanan |
+| **CS** (ditambah owner) | Lihat produk, QC transfer, pesanan |
+
+- Workspace baru berstatus **pending**: owner sudah bisa isi produk, tapi bot belum membalas chat, order masuk ditolak, dan ACC / kirim WA tidak jalan sampai superadmin mengaktifkan.
+- **Suspend** menghentikan bot, order masuk, ACC dan follow up workspace itu.
+- **Nomor WA** (WA session id) hanya bisa dipasang superadmin, karena session dibuat di VPS milik platform. Kalau owner bisa mengisi sendiri, dia bisa "mengambil" nomor orang lain.
+- Data lama ADSY masuk ke workspace bawaan **ADSY** (status aktif) lewat migrasi, jadi alur ADSY tetap jalan.
+- Login pakai email + password (di-hash scrypt). Sesi disimpan di cookie HttpOnly 30 hari. Salah password 5x berturut-turut = akun dikunci 15 menit.
+- `ADMIN_PASSWORD` sekarang hanya dipakai **sekali** di `/setup.html` untuk membuat akun superadmin pertama. Setelah itu boleh dihapus dari Vercel.
+
 ## Yang perlu ditambah di order ADSY
 
 Setelah customer upload bukti transfer untuk produk digital, **server** order ADSY (API route / serverless function, bukan kode di browser) mengirim:
@@ -19,8 +36,12 @@ Setelah customer upload bukti transfer untuk produk digital, **server** order AD
 ```
 POST https://<domain-botwa-digital>/api/order-masuk
 Content-Type: application/json
-x-orderadsy-secret: <ORDERADSY_SECRET>
+x-orderadsy-secret: <secret>
 ```
+
+Secret menentukan order masuk ke workspace mana:
+- `ORDERADSY_SECRET` (env Vercel) → workspace **ADSY**. Order ADSY yang sudah jalan tidak perlu diubah.
+- Secret workspace (owner bikin di halaman **Workspace & Tim**, tampil sekali, awalan `bdo_`) → workspace itu. Kode produk dan `order_id` cukup unik di dalam workspace sendiri.
 
 ```json
 {
@@ -78,6 +99,9 @@ Catatan:
 | File | Fungsi |
 |---|---|
 | `sql/schema.sql` | Tabel untuk project Supabase baru (produk, customer, percakapan, pesan, order, log follow up) |
+| `sql/migrasi-001-akun-workspace.sql` | Akun, workspace, tim, sesi login + `workspace_id` di semua data. Data lama masuk workspace ADSY |
+| `api/akun.js` | Daftar, login, logout, setup superadmin, ganti password, secret order, tim |
+| `api/superadmin.js` | Daftar semua workspace, aktifkan / suspend, pasang WA session id ke produk |
 | `api/webhook.js` | Pesan masuk dari VPS: AI balas, link ebook gratis, link order, jawab "sedang dicek" |
 | `api/order-masuk.js` | Order berbayar dari server order ADSY |
 | `api/qc.js` | QC: ACC → kirim link paket; Tolak → beri tahu customer |
@@ -85,7 +109,9 @@ Catatan:
 | `api/products.js` | Simpan produk |
 | `api/followup.js` | Cron: kirim ulang link yang gagal + follow up lead (maks 1x/hari, 3 hari) |
 | `api/_lib/*` | Helper: Supabase, AI, kirim WA, paket & template, prompt, penanda AI |
-| `produk.html`, `qc.html`, `pesanan.html` | Dashboard (pakai password), tampilan sama dengan Botwa |
+| `produk.html`, `qc.html`, `pesanan.html` | Dashboard (login per akun), tampilan sama dengan Botwa |
+| `login.html`, `daftar.html`, `setup.html` | Masuk, daftar workspace baru, bikin superadmin pertama |
+| `workspace.html`, `superadmin.html` | Workspace & tim (owner) / ganti password (CS); semua workspace (superadmin) |
 | `css/style.css`, `css/botwa-ui.css`, `js/theme.js`, `img/logo-adsy.png` | Gaya, tema terang/gelap dan logo yang disalin dari repo Botwa |
 | `css/botwa-digital.css`, `js/admin.js` | Tambahan kecil: login, sidebar Botwa Digital, toast, tabel paket |
 | `vps/README-VPS.md` | Nomor WA baru, tujuan webhook, cron |
@@ -94,15 +120,17 @@ Catatan:
 ## Langkah setup
 
 1. **Repo GitHub baru** (sebaiknya private). Upload semua isi folder ini.
-2. **Supabase project baru** (region Singapore). SQL Editor → jalankan `sql/schema.sql` sekali.
+2. **Supabase project baru** (region Singapore). SQL Editor → jalankan `sql/schema.sql`, lalu `sql/migrasi-001-akun-workspace.sql`. Kalau database sudah jalan, cukup jalankan file migrasi.
 3. **Vercel**: import repo baru, isi Environment Variables sesuai `.env.example`, Deploy.
 4. **VPS**: ikuti `vps/README-VPS.md` (nomor WA baru, webhook ke `/api/webhook`, crontab).
-5. **Dashboard** `https://<domain>/produk.html`, masuk pakai `ADMIN_PASSWORD`:
+5. **Superadmin pertama**: buka `https://<domain>/setup.html`, isi `ADMIN_PASSWORD` + email & password login kamu. Sekali saja.
+6. **Dashboard** `https://<domain>/produk.html` (login):
    - nama, **kode produk di order ADSY**, WA session id, link form order ADSY
    - paket: kode, nama, harga, **link ebook** per paket
    - ebook gratis: judul + link
-6. **Order ADSY**: tambah kiriman ke `/api/order-masuk` (bagian di atas), pakai `ORDERADSY_SECRET` yang sama.
-7. **Tes ujung ke ujung** dengan nomor sendiri: chat dari iklan/nomor produk → dapat link gratis → order di order ADSY → order muncul di `qc.html` → ACC → link paket masuk WA.
+7. **Order ADSY**: tambah kiriman ke `/api/order-masuk` (bagian di atas), pakai `ORDERADSY_SECRET` yang sama.
+8. **Pembeli baru**: mereka daftar di `/daftar.html` → kamu aktifkan di **Semua Workspace** → pasang WA session id ke produknya → owner bikin secret order untuk server form order mereka.
+9. **Tes ujung ke ujung** dengan nomor sendiri: chat dari iklan/nomor produk → dapat link gratis → order di order ADSY → order muncul di `qc.html` → ACC → link paket masuk WA.
 
 ## Pilihan bawaan (bisa diubah)
 
@@ -113,11 +141,15 @@ Catatan:
 - Foto bukti tidak disalin ke Supabase; yang disimpan link dari order ADSY.
 - AI tidak boleh menulis link sendiri: semua link dalam balasan AI dihapus, link hanya ditempel sistem dari data produk.
 - Follow up: sudah dapat gratis tapi belum beli, atau belum dapat apa-apa (jeda 2 jam). Maks 1x/hari, 3 hari. Yang sedang dicek / sudah beli / batal tidak di-FU.
-- Dashboard pakai satu password (`ADMIN_PASSWORD`).
+- Dashboard pakai akun per orang (owner / CS), bukan satu password bersama.
+- Workspace tanpa API key AI sendiri memakai `ANTHROPIC_KEY` platform. Karena pendaftar harus diaktifkan superadmin dulu, kamu yang memutuskan siapa boleh memakai kuota AI dan gateway WA kamu.
+- Grup notif dari env (`QC_GROUP_JID`, `RECAP_GROUP_JID`) hanya cadangan untuk workspace ADSY. Workspace lain mengisi grupnya di produk.
 
 ## Sudah dites
 
-`npm test` (Node 18+): 9 tes lulus, pakai database, VPS dan AI palsu: jalur CTWA (link gratis, link order, link karangan AI dibuang), order masuk (secret salah, paket tidak ada, nomor salah, kiriman dobel), chat saat QC, ACC kirim link paket yang benar, ACC dua kali, VPS mati lalu dikirim ulang cron, tolak.
+`npm test` (Node 18+): 16 tes lulus, pakai database, VPS dan AI palsu: jalur CTWA (link gratis, link order, link karangan AI dibuang), order masuk (secret salah, paket tidak ada, nomor salah, kiriman dobel), chat saat QC, ACC kirim link paket yang benar, ACC dua kali, VPS mati lalu dikirim ulang cron, tolak; daftar / login / kunci akun / logout, setup superadmin sekali, data terpisah antar workspace, workspace pending & suspend tidak membalas / tidak kirim, secret order per workspace, aktivasi & pasang nomor oleh superadmin, hak CS vs owner, ganti password.
+
+`sql/migrasi-001-akun-workspace.sql` dites di PostgreSQL 16 lokal: dijalankan di atas `schema.sql` berisi data, data lama pindah ke workspace ADSY, aman dijalankan 2x, kode produk boleh sama di workspace berbeda.
 
 ## Belum dites
 
@@ -125,6 +157,14 @@ Catatan:
 - Jawaban AI sungguhan: seberapa rapi menulis `[KIRIM_GRATIS]` dan `[KIRIM_LINK_ORDER]`. Coba beberapa percakapan, lalu setel `api/_lib/prompt.js`.
 - Customer yang chat dari nomor lain dari yang diisi di order ADSY tidak tersambung otomatis (order tetap bisa di-ACC, link dikirim ke nomor di form).
 - Foto bukti tampil di QC hanya kalau link-nya bisa dibuka publik.
+
+## Belum ada untuk versi jual (SaaS)
+
+- Pembayaran langganan otomatis (sekarang aktivasi manual oleh superadmin).
+- Pairing / scan QR nomor WA dari dashboard (sekarang session dibuat di VPS lalu dipasang superadmin).
+- Lupa password lewat email. Sekarang: superadmin bisa bikin password sementara untuk owner (tombol di Semua Workspace); CS yang lupa dihapus lalu ditambah ulang oleh owner.
+- Prompt AI dan pesan follow up masih bernada ebook resep / kuliner (`api/_lib/prompt.js`, `api/followup.js`); untuk niche lain sebaiknya dibuat bisa diatur per produk.
+- Batas pemakaian AI / WA per workspace.
 
 ## Yang belum ada (dibanding Botwa)
 

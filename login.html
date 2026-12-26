@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="img/logo-adsy.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Masuk · Botwa Digital</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/botwa-ui.css">
+<link rel="stylesheet" href="css/botwa-digital.css">
+</head>
+<body>
+<script>if(localStorage.getItem('cs_theme')==='light')document.body.classList.add('light');</script>
+<div id="login-screen">
+  <div class="login-wrap"><form class="login-card" id="form" novalidate>
+    <div class="logo-area">
+      <img src="img/logo-adsy.png" class="logo-icon" alt="">
+      <h1>Botwa Digital</h1>
+      <p>Masuk ke dashboard CS AI produk digital</p>
+    </div>
+    <div class="error-msg" id="err" role="alert"></div>
+    <div class="form-group"><label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="username" placeholder="email@bisnis.com" required></div>
+    <div class="form-group"><label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Password" required></div>
+    <button class="btn btn-primary btn-block" type="submit" id="kirim">Masuk</button>
+    <div class="auth-alt">Belum punya akun? <a href="daftar.html">Daftar gratis</a></div>
+  </form></div>
+</div>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const err = t => { $('err').textContent = t; $('err').style.display = 'block'; };
+  const lanjut = (() => { const l = new URLSearchParams(location.search).get('lanjut') || ''; return /^[a-z-]+\.html$/.test(l) ? l : 'produk.html'; })();
+  fetch('/api/akun?aksi=me', { credentials: 'same-origin' }).then(r => r.json()).then(d => { if (d.login) location.replace(lanjut); }).catch(() => {});
+  $('form').onsubmit = async e => {
+    e.preventDefault();
+    $('err').style.display = 'none';
+    const body = { action: 'login' };
+    document.querySelectorAll('#form [name]').forEach(i => body[i.name] = i.value);
+
+    $('kirim').disabled = true;
+    try {
+      const res = await fetch('/api/akun', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || 'Gagal, coba lagi');
+      location.replace(lanjut);
+    } catch (x) { err(x.message); $('kirim').disabled = false; }
+  };
+}
+</script>
+</body>
+</html>

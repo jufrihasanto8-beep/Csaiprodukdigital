@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="img/logo-adsy.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workspace · Botwa Digital</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/botwa-ui.css">
+<link rel="stylesheet" href="css/botwa-digital.css">
+</head>
+<body>
+<script>if(localStorage.getItem('cs_theme')==='light')document.body.classList.add('light');</script>
+<div id="toast"></div>
+<div class="app-layout">
+<div id="sidebar"></div>
+
+<div class="main-content">
+  <div class="page-header">
+    <div>
+      <h1 id="judul">👥 Workspace & Tim</h1>
+      <p id="sub">Status workspace, secret order, anggota tim dan password</p>
+    </div>
+    <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" title="Ganti tema">🌙</button>
+  </div>
+
+  <div class="page-body">
+    <div class="ws-card" id="card-info" hidden>
+      <h3>Workspace</h3>
+      <div class="ws-row"><div class="grow"><div class="ws-nama" id="ws-nama"></div><div class="ws-sub" id="ws-sub"></div></div><span class="st-badge" id="ws-status"></span></div>
+    </div>
+
+    <div class="ws-card" id="card-secret" hidden>
+      <h3>Secret Order</h3>
+      <p class="section-desc">Dipakai server form order kamu untuk mengirim order berbayar ke <code>POST /api/order-masuk</code> (header <code>x-orderadsy-secret</code>). Secret hanya tampil sekali. Bikin baru = secret lama langsung tidak berlaku.</p>
+      <button class="btn-primary" type="button" id="buat-secret">Bikin Secret Baru</button>
+      <div id="secret-hasil" hidden>
+        <div class="secret-box" id="secret-teks"></div>
+        <div class="hint">Salin dan simpan di env server order kamu sekarang. Setelah halaman ditutup, secret ini tidak bisa dilihat lagi.</div>
+      </div>
+    </div>
+
+    <div class="ws-card" id="card-tim" hidden>
+      <h3>Tim</h3>
+      <p class="section-desc">CS bisa melihat produk, QC transfer dan pesanan. Hanya owner yang bisa mengubah produk, tim dan secret.</p>
+      <div id="tim-list"></div>
+      <form class="inline-form" id="tim-form" autocomplete="off" style="margin-top:12px">
+        <div><label class="hint" for="t-nama">Nama CS</label><input id="t-nama" required placeholder="Nama"></div>
+        <div><label class="hint" for="t-email">Email login</label><input id="t-email" type="email" required placeholder="cs@bisnis.com"></div>
+        <div><label class="hint" for="t-pw">Password awal</label><input id="t-pw" type="password" minlength="8" required autocomplete="new-password" placeholder="Minimal 8 karakter"></div>
+        <button class="btn-primary" type="submit">+ Tambah CS</button>
+      </form>
+    </div>
+
+    <div class="ws-card">
+      <h3>Ganti Password</h3>
+      <form class="inline-form" id="pw-form" autocomplete="off">
+        <div><label class="hint" for="pw-lama">Password lama</label><input id="pw-lama" type="password" required autocomplete="current-password"></div>
+        <div><label class="hint" for="pw-baru">Password baru</label><input id="pw-baru" type="password" minlength="8" required autocomplete="new-password"></div>
+        <div><label class="hint" for="pw-baru2">Ulangi password baru</label><input id="pw-baru2" type="password" minlength="8" required autocomplete="new-password"></div>
+        <button class="btn-primary" type="submit">Simpan</button>
+      </form>
+    </div>
+  </div>
+</div>
+</div>
+
+<script src="js/theme.js"></script>
+<script src="js/admin.js"></script>
+<script>
+{
+  nav('workspace.html');
+  const $ = id => document.getElementById(id);
+  const LABEL = { aktif: 'Aktif', pending: 'Menunggu aktivasi', suspend: 'Disuspend' };
+
+  async function muatTim() {
+    const tim = await api('/api/akun?aksi=tim');
+    $('tim-list').innerHTML = tim.map(m => `<div class="ws-row">
+      <div class="grow"><div class="ws-nama">${esc(m.nama)}${m.saya ? ' (kamu)' : ''}</div><div class="ws-sub">${esc(m.email)}</div></div>
+      <span class="st-badge ${m.role === 'owner' ? 'aktif' : 'pending'}">${m.role === 'owner' ? 'Owner' : 'CS'}</span>
+      ${m.role === 'cs' ? `<button class="btn-danger" type="button" data-hapus="${esc(m.id)}" data-nama="${esc(m.nama)}">Hapus</button>` : ''}
+    </div>`).join('');
+  }
+
+  async function muat() {
+    if (!isOwner()) {
+      $('judul').textContent = '👤 Akun Saya';
+      $('sub').textContent = 'Ganti password akunmu';
+      return;
+    }
+    const w = SAYA.workspace;
+    $('card-info').hidden = $('card-secret').hidden = $('card-tim').hidden = false;
+    $('ws-nama').textContent = w.nama;
+    $('ws-sub').textContent = `Login sebagai ${SAYA.user.email}${w.punya_secret_order ? ' · secret order sudah dibuat' : ' · secret order belum dibuat'}`;
+    $('ws-status').textContent = LABEL[w.status] || w.status;
+    $('ws-status').className = 'st-badge ' + w.status;
+    await muatTim();
+  }
+
+  $('buat-secret').onclick = async () => {
+    if (SAYA.workspace.punya_secret_order && $('buat-secret').dataset.yakin !== '1') {
+      $('buat-secret').dataset.yakin = '1';
+      $('buat-secret').textContent = 'Klik lagi: secret lama akan mati';
+      return;
+    }
+    try {
+      const r = await api('/api/akun', { method: 'POST', body: { action: 'secret-order' } });
+      $('secret-teks').textContent = r.secret;
+      $('secret-hasil').hidden = false;
+      SAYA.workspace.punya_secret_order = true;
+      $('buat-secret').dataset.yakin = ''; $('buat-secret').textContent = 'Bikin Secret Baru';
+      toast('Secret baru dibuat');
+    } catch (e) { toast(e.message, true); }
+  };
+
+  $('tim-form').onsubmit = async e => {
+    e.preventDefault();
+    try {
+      await api('/api/akun', { method: 'POST', body: { action: 'tim-tambah', nama: $('t-nama').value, email: $('t-email').value, password: $('t-pw').value } });
+      $('tim-form').reset();
+      toast('CS ditambahkan. Kasih tahu email & password awalnya ke CS.');
+      await muatTim();
+    } catch (x) { toast(x.message, true); }
+  };
+
+  $('tim-list').addEventListener('click', async e => {
+    const b = e.target.closest('[data-hapus]'); if (!b) return;
+    if (b.dataset.yakin !== '1') { b.dataset.yakin = '1'; b.textContent = 'Klik lagi'; return; }
+    try { await api('/api/akun', { method: 'POST', body: { action: 'tim-hapus', user_id: b.dataset.hapus } }); toast(`${b.dataset.nama} dihapus`); await muatTim(); }
+    catch (x) { toast(x.message, true); }
+  });
+
+  $('pw-form').onsubmit = async e => {
+    e.preventDefault();
+    if ($('pw-baru').value !== $('pw-baru2').value) return toast('Password baru dan ulangi tidak sama', true);
+    try {
+      await api('/api/akun', { method: 'POST', body: { action: 'ganti-password', lama: $('pw-lama').value, baru: $('pw-baru').value } });
+      $('pw-form').reset();
+      toast('Password diganti. Login di perangkat lain otomatis keluar.');
+    } catch (x) { toast(x.message, true); }
+  };
+
+  mulai(muat);
+}
+</script>
+</body>
+</html>
