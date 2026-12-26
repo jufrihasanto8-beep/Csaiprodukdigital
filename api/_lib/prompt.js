@@ -41,7 +41,7 @@ ATURAN
 - Jangan bilang link sudah dikirim kalau sistem belum mengirim.
 - Jangan janji harga baru atau potongan. Kalau ditawar, jelaskan manfaatnya.
 ${konteks ? `\nKONTEKS PERCAKAPAN INI${konteks}` : ''}
-Nama customer: ${customer?.nama || '(belum tahu)'}`;
+Nama customer: ${customer?.nama || '(belum tahu)'}${customer?.catatan ? `\nCatatan tim tentang customer ini: ${String(customer.catatan).slice(0, 500)}` : ''}`;
 }
 
 module.exports = { buildPrompt };

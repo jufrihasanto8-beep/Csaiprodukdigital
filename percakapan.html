@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="img/logo-adsy.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Percakapan · Botwa Digital</title>
+<link rel="stylesheet" href="css/percakapan.css">
+<link rel="stylesheet" href="css/botwa-digital.css">
+<style>
+/* Tambahan kecil untuk versi produk digital */
+.ctag.closing{background:rgba(168,85,247,.12);color:#c4b5fd;font-weight:600}
+.ctag.qc{background:rgba(245,158,11,.12);color:#fbbf24}
+.ctag.masalah{background:rgba(239,68,68,.12);color:#fca5a5}
+.ctag.gratis{background:rgba(6,182,212,.12);color:#67e8f9}
+.ctag.cs{background:rgba(245,158,11,.12);color:#fbbf24}
+.conv-prod{font-size:10px;color:#64748b;margin-top:2px}
+.tool-pill.off{opacity:.75;border-color:rgba(239,68,68,.35)!important;color:#fca5a5!important}
+.cm-note{width:100%;min-height:70px;resize:vertical;background:var(--input-bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:12px;padding:8px 10px;font-family:inherit}
+.cm-save{margin-top:6px;padding:5px 12px;border-radius:7px;border:1px solid rgba(59,130,246,.35);background:rgba(59,130,246,.1);color:#93c5fd;font-size:11px;font-weight:600;cursor:pointer}
+body.light .cm-save{color:#2563eb}
+.ord-mini{font-size:11px;color:var(--text2);padding:6px 0;border-bottom:1px solid var(--border2);display:flex;justify-content:space-between;gap:8px}
+.ord-mini:last-child{border-bottom:none}
+#filter-bar .filter-sort+.filter-sort{margin-left:6px}
+.ws-banner{margin:10px 16px 0}
+</style>
+</head>
+<body>
+<script>if(localStorage.getItem('cs_theme')==='light')document.body.classList.add('light');</script>
+<div id="toast" role="status"></div>
+<div id="sidebar"></div>
+
+<div id="main">
+  <div id="top-header">
+    <div class="th-left">
+      <h1>Percakapan</h1>
+      <p id="th-datetime">—</p>
+    </div>
+    <div class="th-right">
+      <div class="th-search">
+        <span style="color:#374151;font-size:13px">🔍</span>
+        <input id="cari" placeholder="Cari pelanggan atau nomor..." aria-label="Cari pelanggan atau nomor">
+      </div>
+      <button class="th-notif" id="theme-btn" type="button" onclick="toggleTheme()" title="Ganti tema" style="font-size:14px">🌙</button>
+    </div>
+  </div>
+  <div id="banner-slot"></div>
+
+  <div id="stats-row">
+    <div class="stat-card" data-tab="semua" title="Lihat semua lead"><div class="stat-icon blue">📩</div><div class="stat-text"><div class="stat-label">Lead</div><div class="stat-num" id="st-lead">0</div><div class="stat-sub muted" id="st-lead-sub">lead masuk</div></div></div>
+    <div class="stat-card" data-tab="eskalasi" title="Lihat eskalasi"><div class="stat-icon red">⚠️</div><div class="stat-text"><div class="stat-label">Eskalasi</div><div class="stat-num" id="st-eskalasi">0</div><div class="stat-sub danger" id="st-esc-sub">perlu penanganan</div></div></div>
+    <div class="stat-card" data-tab="closing" title="Lihat closing"><div class="stat-icon green">🏆</div><div class="stat-text"><div class="stat-label">Closing</div><div class="stat-num" id="st-closing">0</div><div class="stat-sub ok" id="st-closing-sub">closing rate</div></div></div>
+    <div class="stat-card" data-tab="closing" title="Omset dari order ACC"><div class="stat-icon purple">💰</div><div class="stat-text"><div class="stat-label">Omset</div><div class="stat-num" id="st-omset" style="font-size:16px">Rp 0</div><div class="stat-sub muted" id="st-omset-sub">dari order ACC</div></div></div>
+    <div class="stat-card" data-tab="live" title="Lihat sesi aktif"><div class="stat-icon amber">⚡</div><div class="stat-text"><div class="stat-label">Sesi Aktif</div><div class="stat-num" id="st-aktif">0</div><div class="stat-sub muted" id="st-aktif-sub">aktif dalam 24 jam</div></div></div>
+    <div class="stat-card" onclick="location.href='qc.html'" title="Buka QC Transfer"><div class="stat-icon blue">🧾</div><div class="stat-text"><div class="stat-label">Menunggu QC</div><div class="stat-num" id="st-qc">0</div><div class="stat-sub muted" id="st-gratis-sub">ebook gratis terkirim</div></div></div>
+  </div>
+
+  <div id="filter-bar">
+    <button class="ftab active" type="button" data-tab="semua">Semua <span class="fn" id="fn-semua">0</span></button>
+    <button class="ftab eskalasi" type="button" data-tab="eskalasi">Eskalasi <span class="fn" id="fn-eskalasi">0</span></button>
+    <button class="ftab" type="button" data-tab="live">Live <span class="fn" id="fn-live">0</span></button>
+    <button class="ftab" type="button" data-tab="closing">Closing <span class="fn" id="fn-closing">0</span></button>
+    <button class="ftab" type="button" data-tab="bermasalah" id="ftab-bermasalah" style="color:#f87171">⚠️ Bermasalah <span class="fn" id="fn-bermasalah">0</span></button>
+    <select class="filter-sort" id="urut" aria-label="Urutan"><option value="desc">Terbaru</option><option value="asc">Terlama</option></select>
+    <select class="filter-sort" id="hari" aria-label="Periode"><option value="1">Hari ini</option><option value="7">7 hari terakhir</option><option value="14">14 hari terakhir</option><option value="30" selected>30 hari terakhir</option><option value="90">90 hari terakhir</option></select>
+  </div>
+
+  <div id="content-area">
+    <div id="inbox">
+      <div class="inbox-header">
+        <div class="inbox-title">INBOX <span class="inbox-count" id="inbox-count">0</span></div>
+      </div>
+      <div id="conv-list"><div class="empty-inbox">Memuat...</div></div>
+    </div>
+
+    <div id="chat-panel">
+      <div id="chat-header">
+        <div class="ch-av" id="ch-av" style="background:#374151">?</div>
+        <div style="flex:1;min-width:0">
+          <div class="ch-name" id="ch-name">Pilih percakapan</div>
+          <div class="ch-sub" id="ch-sub"><span>—</span></div>
+        </div>
+        <div id="ch-status-area"></div>
+        <div class="ch-acts">
+          <button class="act-btn" type="button" title="Ambil alih dari AI" id="btn-ambil" aria-label="Ambil alih dari AI">🙋</button>
+          <button class="act-btn" type="button" title="Tandai selesai / buka lagi" id="btn-selesai" aria-label="Tandai selesai">✅</button>
+        </div>
+      </div>
+      <div id="messages-area">
+        <div class="no-chat">
+          <div class="no-chat-icon">💬</div>
+          <div style="font-size:14px;font-weight:500;color:var(--no-chat-color)">Pilih percakapan</div>
+          <div style="font-size:12px;color:var(--no-chat-color);margin-top:4px">dari inbox di sebelah kiri</div>
+        </div>
+      </div>
+      <div id="ai-suggest-box">
+        <div class="ai-suggest-header">
+          <div class="ai-suggest-title">✨ Saran Balasan AI <span class="ai-confidence" id="ai-conf">—</span></div>
+          <button type="button" style="font-size:11px;color:#475569;cursor:pointer;background:none;border:none" id="tutup-saran" aria-label="Tutup saran">✕</button>
+        </div>
+        <div class="ai-suggest-text" id="ai-suggest-text">—</div>
+        <div class="ai-suggest-actions">
+          <button class="ai-use-btn" type="button" id="pakai-saran">✏️ Pakai di kolom pesan</button>
+        </div>
+      </div>
+      <div id="input-box">
+        <div class="input-tools">
+          <button class="tool-pill on" type="button" id="ai-pill">🤖 AI: <span id="ai-lbl">ON</span></button>
+          <button class="tool-pill suggest-btn" type="button" id="btn-saran">✨ Saran AI</button>
+          <button class="tool-pill" type="button" id="btn-greeting">👋 Greeting</button>
+          <a href="produk.html" class="tool-pill" style="margin-left:auto">⚙️ Katalog & SOP</a>
+        </div>
+        <div class="input-row">
+          <textarea id="msg-input" placeholder="Ketik pesan... (Enter kirim, Shift+Enter baris baru)" rows="1" aria-label="Ketik pesan"></textarea>
+          <button id="send-btn" type="button" aria-label="Kirim">&#10148;</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="case-board">
+      <div class="cb-header">🔍 Deteksi Customer</div>
+      <div class="detect-section">
+        <div class="detect-card">
+          <div class="detect-card-icon">🎁</div>
+          <div class="detect-card-content">
+            <div class="detect-card-label">Ebook Gratis</div>
+            <div class="detect-card-value" id="det-gratis">—</div>
+            <div class="detect-card-sub" id="det-gratis-sub">Pilih percakapan</div>
+          </div>
+        </div>
+        <div class="detect-card">
+          <div class="detect-card-icon">🧾</div>
+          <div class="detect-card-content">
+            <div class="detect-card-label">Order Berbayar</div>
+            <div class="detect-card-value" id="det-order">—</div>
+            <div class="detect-card-sub" id="det-order-sub">Pilih percakapan</div>
+          </div>
+        </div>
+        <div class="detect-summary"><div class="detect-summary-text" id="det-summary">Pilih percakapan untuk deteksi customer.</div></div>
+        <div id="det-orders"></div>
+      </div>
+
+      <div class="sla-section">
+        <div class="cb-title">⏱ SLA Countdown</div>
+        <div class="sla-status ok" id="sla-status">Aman</div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:#475569;margin-top:3px"><span>Batas SLA: 24 Jam</span></div>
+        <div class="sla-bar"><div class="sla-fill" id="sla-fill" style="width:90%"></div></div>
+        <div class="sla-time" id="sla-time">Pilih percakapan</div>
+      </div>
+
+      <div class="cm-section">
+        <div class="cm-header">
+          <div class="cb-title" style="margin-bottom:0">👤 Customer Memory</div>
+          <a class="cm-manage-btn" href="pelanggan.html">Manage</a>
+        </div>
+        <div class="cm-card">
+          <div class="cm-empty" id="cm-empty">Pilih percakapan</div>
+          <div id="cm-rows" style="display:none">
+            <div class="cm-row"><span class="cm-icon">🪪</span><span class="cm-label">Nama</span><span class="cm-value" id="cm-nama">—</span></div>
+            <div class="cm-row"><span class="cm-icon">📞</span><span class="cm-label">Phone</span><span class="cm-value" id="cm-phone">—</span></div>
+            <div class="cm-row"><span class="cm-icon">📦</span><span class="cm-label">Produk</span><span class="cm-value" id="cm-produk">—</span></div>
+            <div class="cm-row"><span class="cm-icon">📣</span><span class="cm-label">Sumber</span><span class="cm-value" id="cm-sumber">—</span></div>
+            <div class="cm-row"><span class="cm-icon">📅</span><span class="cm-label">First chat</span><span class="cm-value" id="cm-first">—</span></div>
+            <div class="cm-row"><span class="cm-icon">🕐</span><span class="cm-label">Last active</span><span class="cm-value" id="cm-last">—</span></div>
+            <div class="cm-row"><span class="cm-icon">💬</span><span class="cm-label">Total messages</span><span class="cm-value" id="cm-total">—</span></div>
+            <div class="cm-row"><span class="cm-icon">🛒</span><span class="cm-label">Total order</span><span class="cm-value" id="cm-order">—</span></div>
+            <div class="cm-row"><span class="cm-icon">🚩</span><span class="cm-label">Status</span><span class="cm-value" id="cm-status">—</span></div>
+            <div style="padding:10px 14px">
+              <label class="cm-label" for="cm-catatan" style="display:block;margin-bottom:4px">Catatan (ikut dibaca AI)</label>
+              <textarea class="cm-note" id="cm-catatan" maxlength="1000" placeholder="mis. jualan di kantin sekolah, suka resep pedas"></textarea>
+              <button class="cm-save" type="button" id="cm-simpan">Simpan catatan</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/theme.js"></script>
+<script src="js/admin.js"></script>
+<script>
+{
+  nav('percakapan.html');
+  const $ = id => document.getElementById(id);
+  let tab = 'semua', items = [], aktifId = sessionStorage.getItem('pd_conv') || null, data = null, slaT = null, cariT = null, kirimJalan = false;
+
+  const jam = ts => ts ? new Date(ts).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) : '';
+  const tglPendek = ts => ts ? new Date(ts).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }) : '—';
+  const telp = n => { const s = String(n || ''); return s.startsWith('62') ? '0' + s.slice(2) : s || '—'; };
+  function lalu(ts) {
+    if (!ts) return '';
+    const m = Math.floor((Date.now() - new Date(ts)) / 60000);
+    if (m < 1) return 'baru saja'; if (m < 60) return m + 'm lalu';
+    const h = Math.floor(m / 60); if (h < 24) return h + ' jam lalu';
+    return Math.floor(h / 24) + ' hari lalu';
+  }
+  const SUMBER = { ctwa: 'Iklan CTWA', form: 'Form order', inbound: 'Chat langsung' };
+
+  function jamTanggal() {
+    $('th-datetime').textContent = new Date().toLocaleString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) + ' WIB';
+  }
+
+  async function muatStats() {
+    const s = await api('/api/dashboard?aksi=stats&' + qsDasar(rentangHari(+$('hari').value)));
+    $('st-lead').textContent = s.lead; $('st-lead-sub').textContent = `${s.lead} lead masuk`;
+    $('st-eskalasi').textContent = s.eskalasi;
+    $('st-esc-sub').textContent = s.eskalasi ? `${s.eskalasi} perlu penanganan` : 'aman terkendali';
+    $('st-esc-sub').className = 'stat-sub ' + (s.eskalasi ? 'danger' : 'ok');
+    $('st-closing').textContent = s.closing;
+    $('st-closing-sub').textContent = `${s.closing_rate}% closing rate`;
+    $('st-closing-sub').className = 'stat-sub ' + (s.closing_rate >= 30 ? 'ok' : s.closing_rate >= 15 ? 'muted' : 'danger');
+    $('st-omset').textContent = rp(s.omset);
+    $('st-aktif').textContent = s.sesi_aktif; $('st-aktif-sub').textContent = `${s.sesi_aktif} aktif dalam 24 jam`;
+    $('st-qc').textContent = s.menunggu_qc; $('st-gratis-sub').textContent = `${s.gratis} ebook gratis terkirim`;
+  }
+
+  function tagsHtml(c) {
+    let t = '<span class="ctag wa">WA</span>';
+    if (c.status === 'eskalasi') t += '<span class="ctag eskalasi">Eskalasi</span>';
+    else if (!c.ai_aktif) t += '<span class="ctag cs">AI OFF</span>';
+    else if (c.status === 'baru' || c.status === 'aktif') t += '<span class="ctag live">Live</span>';
+    if (c.closing) t += '<span class="ctag closing">Closing</span>';
+    else if (c.menunggu_qc) t += '<span class="ctag qc">Cek TF</span>';
+    if (c.gratis && !c.closing) t += '<span class="ctag gratis">🎁 Gratis</span>';
+    if (c.ditolak) t += '<span class="ctag masalah">TF ditolak</span>';
+    if (c.gagal_kirim) t += '<span class="ctag masalah">Link gagal</span>';
+    if (c.batal) t += '<span class="ctag eskalasi">Batal</span>';
+    if (c.status === 'selesai') t += '<span class="ctag ai">Selesai</span>';
+    return t;
+  }
+
+  async function muatInbox() {
+    const r = await api('/api/dashboard?aksi=inbox&' + qsDasar({ ...rentangHari(+$('hari').value), tab, cari: $('cari').value.trim(), urut: $('urut').value }));
+    items = r.items;
+    for (const k of ['semua', 'eskalasi', 'live', 'closing', 'bermasalah']) $('fn-' + k).textContent = r.counts[k];
+    $('inbox-count').textContent = r.items.length;
+    const el = $('conv-list');
+    if (!items.length) { el.innerHTML = '<div class="empty-inbox">📭<br><br>Belum ada percakapan</div>'; return; }
+    el.innerHTML = items.map(c => {
+      const nama = c.customer.nama || telp(c.customer.wa_number) || 'Customer';
+      const pre = (c.last_role === 'cs' ? 'CS: ' : c.last_role === 'ai' ? '' : '') + (c.last_preview || 'Belum ada pesan');
+      return `<div class="conv-item${aktifId === c.id ? ' active' : ''}" data-id="${esc(c.id)}" role="button" tabindex="0">
+        <div class="conv-av" style="background:${warnaAvatar(nama)}">${esc(inisial(nama))}</div>
+        <div class="conv-info">
+          <div class="conv-name-row"><div class="conv-name">${esc(nama)}</div><div class="conv-time">${esc(lalu(c.last_msg_at))}</div></div>
+          <div class="conv-preview">${esc(pre.slice(0, 60))}</div>
+          ${!produkAktif() && DAFTAR_PRODUK.length > 1 ? `<div class="conv-prod">${esc(c.product_nama)}</div>` : ''}
+          <div class="conv-tags">${tagsHtml(c)}</div>
+        </div>
+        ${c.belum_dibaca ? '<div class="conv-unread"></div>' : ''}
+      </div>`;
+    }).join('');
+  }
+
+  function bubble(m) {
+    const area = $('messages-area');
+    if (m.role === 'sistem') {
+      area.insertAdjacentHTML('beforeend', `<div style="text-align:center;margin:8px 0"><span style="display:inline-block;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.25);color:#f59e0b;font-size:11px;padding:4px 12px;border-radius:20px;white-space:pre-wrap;max-width:90%">${esc(m.isi)}</span><div style="font-size:10px;color:#475569;margin-top:2px">${jam(m.created_at)}</div></div>`);
+      return;
+    }
+    const isi = esc(m.isi).replace(/\n/g, '<br>');
+    if (m.role === 'customer') {
+      const nama = $('ch-name').textContent;
+      area.insertAdjacentHTML('beforeend', `<div class="msg-row from-customer"><div class="msg-av-s" style="background:${warnaAvatar(nama)}">${esc(inisial(nama))}</div><div class="msg-wrap"><div class="bubble">${isi}</div><div class="msg-meta">${jam(m.created_at)}</div></div></div>`);
+    } else {
+      area.insertAdjacentHTML('beforeend', `<div class="msg-row from-bot"><div class="msg-wrap"><div class="bot-label">${m.role === 'cs' ? '👤 CS' : '🤖 AI Agent'}</div><div class="bubble">${isi}</div><div class="msg-meta">${jam(m.created_at)}</div></div></div>`);
+    }
+  }
+
+  function gambarChat() {
+    const { conv, customer, product, messages, orders, ringkas } = data;
+    const nama = customer?.nama || telp(customer?.wa_number) || 'Customer';
+    $('ch-av').textContent = inisial(nama); $('ch-av').style.background = warnaAvatar(nama);
+    $('ch-name').textContent = nama;
+    $('ch-sub').innerHTML = `<span class="ch-live"></span> WhatsApp · ${esc(telp(customer?.wa_number))} · ${esc(product?.nama || '')}`;
+    const sa = $('ch-status-area');
+    if (conv.state.is_cancelled) sa.innerHTML = '<div class="ch-status-badge cancelled">❌ Batal</div>';
+    else if (conv.status === 'eskalasi') sa.innerHTML = '<div class="ch-status-badge eskalasi" id="badge-resume" title="Klik untuk aktifkan AI lagi">⚠️ Eskalasi <span style="font-size:10px;opacity:.7;margin-left:4px">Klik untuk aktifkan AI</span></div>';
+    else if (conv.status === 'selesai') sa.innerHTML = '<div class="ch-status-badge selesai">✅ Selesai</div>';
+    else sa.innerHTML = '<div class="ch-status-badge live">● Live</div>';
+    const br = $('badge-resume'); if (br) br.onclick = () => setAI(true);
+    $('btn-selesai').title = conv.status === 'selesai' ? 'Buka lagi percakapan' : 'Tandai selesai';
+    $('ai-lbl').textContent = conv.ai_aktif ? 'ON' : 'OFF';
+    $('ai-pill').classList.toggle('on', conv.ai_aktif); $('ai-pill').classList.toggle('off', !conv.ai_aktif);
+
+    const area = $('messages-area');
+    area.innerHTML = '';
+    let hariLalu = '';
+    const fmtHari = d => new Date(d).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit', year: 'numeric' });
+    const hariIni = fmtHari(Date.now()), kemarin = fmtHari(Date.now() - 86400000);
+    for (const m of messages) {
+      const h = fmtHari(m.created_at);
+      if (h !== hariLalu) {
+        hariLalu = h;
+        const label = h === hariIni ? 'Hari ini' : h === kemarin ? 'Kemarin' : new Date(m.created_at).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric' });
+        area.insertAdjacentHTML('beforeend', `<div class="day-divider">${esc(label)}</div>`);
+      }
+      bubble(m);
+    }
+    if (!messages.length) area.innerHTML = '<div class="no-chat"><div class="no-chat-icon">💬</div><div style="font-size:13px;color:var(--no-chat-color)">Belum ada pesan</div></div>';
+    area.scrollTop = area.scrollHeight;
+
+    // Deteksi customer (versi produk digital)
+    $('det-gratis').textContent = conv.state.gratis_terkirim_at ? 'Sudah dikirim' : 'Belum';
+    $('det-gratis-sub').textContent = conv.state.gratis_terkirim_at ? tgl(conv.state.gratis_terkirim_at) : 'Link ebook gratis belum dikirim';
+    const bayar = orders.filter(o => o.jenis === 'berbayar');
+    const t = bayar[0];
+    const LBL = { pending: 'Menunggu QC', approved: 'ACC', rejected: 'Ditolak' };
+    $('det-order').textContent = t ? `${LBL[t.qc_status] || t.qc_status} · ${rp(t.total)}` : 'Belum order';
+    $('det-order-sub').textContent = t ? `${t.paket_nama || ''} · ${tgl(t.created_at)}` : (conv.state.link_order_at ? 'Link order sudah dikirim' : 'Link order belum dikirim');
+    let ringkasTeks = 'Lead baru, belum order.';
+    if (ringkas.gagal_kirim) ringkasTeks = '⚠️ Order sudah ACC tapi link paket belum terkirim. Cek di Pesanan.';
+    else if (ringkas.menunggu_qc) ringkasTeks = '🧾 Transfer menunggu dicek di QC.';
+    else if (ringkas.ditolak) ringkasTeks = '❌ Transfer terakhir ditolak. Customer perlu cek ulang transfernya.';
+    else if (ringkas.closing) ringkasTeks = `🏆 Sudah beli (${rp(ringkas.omset)}). Link paket sudah dikirim.`;
+    else if (conv.state.gratis_terkirim_at) ringkasTeks = '🎁 Sudah dapat ebook gratis, belum beli. Waktunya tawarkan paket.';
+    $('det-summary').textContent = ringkasTeks;
+    $('det-orders').innerHTML = bayar.slice(0, 5).map(o => `<div class="ord-mini"><span>${esc(o.paket_nama || '-')} · ${esc(LBL[o.qc_status] || o.qc_status)}</span><span>${rp(o.total)}</span></div>`).join('');
+
+    // Customer memory
+    $('cm-empty').style.display = customer ? 'none' : 'block';
+    $('cm-rows').style.display = customer ? 'block' : 'none';
+    if (customer) {
+      $('cm-nama').textContent = customer.nama || '—';
+      $('cm-phone').textContent = telp(customer.wa_number);
+      $('cm-produk').textContent = product?.nama || '—';
+      $('cm-sumber').textContent = SUMBER[conv.sumber] || conv.sumber || '—';
+      $('cm-first').textContent = tglPendek(customer.created_at);
+      $('cm-last').textContent = tgl(conv.last_msg_at);
+      $('cm-total').textContent = messages.length;
+      $('cm-order').textContent = customer.total_order || 0;
+      $('cm-status').textContent = conv.state.is_cancelled ? 'Batal' : conv.status === 'eskalasi' ? 'Eskalasi' : conv.status === 'selesai' ? 'Selesai' : 'Live';
+      $('cm-status').className = 'cm-value ' + (conv.status === 'eskalasi' ? 'cm-status-eskalasi' : conv.status === 'selesai' ? 'cm-status-selesai' : 'cm-status-live');
+      if (document.activeElement !== $('cm-catatan')) $('cm-catatan').value = customer.catatan || '';
+    }
+    sla();
+  }
+
+  function sla() {
+    clearInterval(slaT);
+    if (!data) return;
+    const tick = () => {
+      const batas = 24 * 3600000;
+      const sisa = Math.max(0, batas - (Date.now() - new Date(data.conv.created_at).getTime()));
+      const pct = Math.max(0, Math.min(100, sisa / batas * 100));
+      const st = $('sla-status'), fill = $('sla-fill');
+      if (pct > 50) { st.textContent = 'Aman'; st.className = 'sla-status ok'; fill.className = 'sla-fill'; }
+      else if (pct > 20) { st.textContent = 'Perhatian'; st.className = 'sla-status warn'; fill.className = 'sla-fill warn'; }
+      else { st.textContent = 'Kritis!'; st.className = 'sla-status danger'; fill.className = 'sla-fill danger'; }
+      fill.style.width = pct + '%';
+      $('sla-time').textContent = sisa > 0 ? `${Math.floor(sisa / 3600000)} Jam ${Math.floor(sisa % 3600000 / 60000)} Menit tersisa` : 'SLA terlampaui!';
+    };
+    tick(); slaT = setInterval(tick, 30000);
+  }
+
+  async function pilih(id, diam = false) {
+    aktifId = id; sessionStorage.setItem('pd_conv', id);
+    document.querySelectorAll('.conv-item').forEach(el => el.classList.toggle('active', el.dataset.id === id));
+    try {
+      data = await api('/api/dashboard?aksi=chat&id=' + encodeURIComponent(id));
+      gambarChat();
+      const it = document.querySelector(`.conv-item[data-id="${CSS.escape(id)}"] .conv-unread`); if (it) it.remove();
+      muatBadge();
+    } catch (e) { if (!diam) toast(e.message, true); }
+  }
+
+  async function aksi(action, extra = {}) {
+    if (!data) return toast('Pilih percakapan dulu', true);
+    const r = await api('/api/dashboard', { method: 'POST', body: { action, conv_id: data.conv.id, ...extra } });
+    await pilih(data.conv.id); await muatInbox(); muatStats().catch(() => {});
+    return r;
+  }
+  async function setAI(aktif) {
+    try { await aksi('ai', { aktif }); toast(aktif ? '🤖 AI aktif lagi untuk chat ini' : 'AI dimatikan untuk chat ini, kamu yang balas'); } catch (e) { toast(e.message, true); }
+  }
+
+  async function kirim() {
+    if (!data || kirimJalan) return;
+    const teks = $('msg-input').value.trim();
+    if (!teks) return;
+    kirimJalan = true; $('send-btn').disabled = true;
+    try {
+      await api('/api/dashboard', { method: 'POST', body: { action: 'kirim', conv_id: data.conv.id, teks } });
+      $('msg-input').value = ''; ukur();
+      $('ai-suggest-box').style.display = 'none';
+      await pilih(data.conv.id); muatInbox().catch(() => {});
+    } catch (e) { toast(e.message, true); }
+    kirimJalan = false; $('send-btn').disabled = false;
+  }
+  function ukur() { const el = $('msg-input'); el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px'; }
+
+  // ── Event ──
+  $('conv-list').addEventListener('click', e => { const c = e.target.closest('.conv-item'); if (c) pilih(c.dataset.id); });
+  $('conv-list').addEventListener('keydown', e => { const c = e.target.closest('.conv-item'); if (c && e.key === 'Enter') pilih(c.dataset.id); });
+  document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll('.ftab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+    muatInbox().catch(e => toast(e.message, true));
+  }));
+  $('urut').onchange = () => muatInbox().catch(e => toast(e.message, true));
+  $('hari').onchange = () => { muatInbox().catch(e => toast(e.message, true)); muatStats().catch(() => {}); };
+  $('cari').oninput = () => { clearTimeout(cariT); cariT = setTimeout(() => muatInbox().catch(e => toast(e.message, true)), 300); };
+  $('msg-input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); kirim(); } });
+  $('msg-input').addEventListener('input', ukur);
+  $('send-btn').onclick = kirim;
+  $('btn-ambil').onclick = async () => {
+    if (!data) return toast('Pilih percakapan dulu', true);
+    if (data.conv.status === 'eskalasi') return toast('Chat ini sudah kamu ambil alih');
+    try { await aksi('ambil-alih'); toast('✋ AI dimatikan, kamu yang balas sekarang'); } catch (e) { toast(e.message, true); }
+  };
+  $('btn-selesai').onclick = async () => {
+    if (!data) return toast('Pilih percakapan dulu', true);
+    const tutup = data.conv.status !== 'selesai';
+    try { await aksi(tutup ? 'selesai' : 'buka'); toast(tutup ? 'Percakapan ditandai selesai' : 'Percakapan dibuka lagi'); } catch (e) { toast(e.message, true); }
+  };
+  $('ai-pill').onclick = () => { if (!data) return toast('Pilih percakapan dulu', true); setAI(!data.conv.ai_aktif); };
+  $('btn-saran').onclick = async () => {
+    if (!data) return toast('Pilih percakapan dulu', true);
+    $('ai-suggest-box').style.display = 'block';
+    $('ai-suggest-text').innerHTML = '<div class="ai-loading"><div class="typing-dots"><span></span><span></span><span></span></div> AI sedang menyusun saran...</div>';
+    $('ai-conf').textContent = '—';
+    try {
+      const r = await api('/api/dashboard', { method: 'POST', body: { action: 'saran-ai', conv_id: data.conv.id } });
+      $('ai-suggest-text').textContent = r.saran; $('ai-conf').textContent = 'AI';
+    } catch (e) { $('ai-suggest-text').textContent = 'Gagal bikin saran: ' + e.message; }
+  };
+  $('pakai-saran').onclick = () => {
+    const t = $('ai-suggest-text').textContent;
+    if (!t || t.startsWith('Gagal')) return;
+    $('msg-input').value = t; ukur(); $('msg-input').focus(); $('ai-suggest-box').style.display = 'none';
+  };
+  $('tutup-saran').onclick = () => { $('ai-suggest-box').style.display = 'none'; };
+  $('btn-greeting').onclick = () => {
+    if (!data) return toast('Pilih percakapan dulu', true);
+    const n = data.customer?.nama ? String(data.customer.nama).split(' ')[0] : '';
+    const sapa = n ? (/^(bapak|ibu|pak|bu)$/i.test(n) ? n : `kak ${n}`) : 'kak';
+    const cs = data.product?.persona_cs_nama || 'CS';
+    const teks = data.messages.some(m => m.role === 'customer')
+      ? `Halo ${sapa} 👋 Saya ${cs} dari ${data.product?.nama || 'tim kami'}. Maaf menunggu ya kak, ada yang bisa saya bantu? 😊`
+      : `Halo ${sapa} 👋 Saya ${cs} dari ${data.product?.nama || 'tim kami'}. Terima kasih sudah tertarik ya kak, ada yang bisa saya bantu? 😊`;
+    $('msg-input').value = teks; ukur(); $('msg-input').focus();
+    toast('Greeting siap, edit lalu kirim 👋');
+  };
+  $('cm-simpan').onclick = async () => {
+    if (!data?.customer) return;
+    try {
+      await api('/api/dashboard', { method: 'POST', body: { action: 'pelanggan-simpan', customer_id: data.customer.id, catatan: $('cm-catatan').value } });
+      data.customer.catatan = $('cm-catatan').value; toast('Catatan tersimpan');
+    } catch (e) { toast(e.message, true); }
+  };
+  window.addEventListener('produkGanti', () => { muatInbox().catch(e => toast(e.message, true)); muatStats().catch(() => {}); });
+
+  // Polling ringan: inbox + chat aktif tiap 10 detik selama tab dilihat
+  setInterval(async () => {
+    if (document.hidden || !SAYA) return;
+    await muatInbox().catch(() => {});
+    if (data && document.activeElement !== $('msg-input')) {
+      const lama = data.messages.length;
+      const baru = await api('/api/dashboard?aksi=chat&id=' + encodeURIComponent(data.conv.id)).catch(() => null);
+      if (baru && (baru.messages.length !== lama || baru.conv.status !== data.conv.status || baru.conv.ai_aktif !== data.conv.ai_aktif)) { data = baru; gambarChat(); }
+    }
+  }, 10000);
+
+  jamTanggal(); setInterval(jamTanggal, 30000);
+  mulai(async () => {
+    await Promise.all([muatInbox(), muatStats()]);
+    if (aktifId && items.some(i => i.id === aktifId)) await pilih(aktifId, true);
+    else if (new URLSearchParams(location.search).get('id')) await pilih(new URLSearchParams(location.search).get('id'), true);
+  });
+}
+</script>
+</body>
+</html>

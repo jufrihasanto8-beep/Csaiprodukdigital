@@ -25,7 +25,8 @@ module.exports = async (req, res) => {
     if (req.method === 'GET') {
       const st = String(req.query?.status || 'pending');
       const filter = ['pending', 'approved', 'rejected'].includes(st) ? `&qc_status=eq.${st}` : '';
-      return res.status(200).json(await sbGet('orders', `?workspace_id=eq.${W}&jenis=eq.berbayar&order=created_at.desc&limit=100${filter}`));
+      const fp = /^[0-9a-f-]{36}$/i.test(req.query?.produk || '') ? `&product_id=eq.${req.query.produk}` : '';
+      return res.status(200).json(await sbGet('orders', `?workspace_id=eq.${W}${fp}&jenis=eq.berbayar&order=created_at.desc&limit=100${filter}`));
     }
 
     const b = await bacaBody(req);

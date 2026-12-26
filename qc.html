@@ -60,7 +60,7 @@
   let rows = [];
 
   async function muat() {
-    rows = await api('/api/qc?status=' + $('filter-status').value);
+    rows = await api('/api/qc?status=' + $('filter-status').value + (produkAktif() ? '&produk=' + produkAktif() : ''));
     const produk = [...new Set(rows.map(r => r.product_nama).filter(Boolean))];
     const pilih = $('filter-product').value;
     $('filter-product').innerHTML = '<option value="">Semua Produk</option>' + produk.map(x => `<option ${x === pilih ? 'selected' : ''}>${esc(x)}</option>`).join('');
@@ -128,6 +128,7 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape') $('lightbox').classList.remove('open'); });
   $('filter-status').onchange = () => muat().catch(e => toast(e.message, true));
   $('filter-product').onchange = gambar;
+  window.addEventListener('produkGanti', () => muat().catch(e => toast(e.message, true)));
   mulai(muat);
 }
 </script>

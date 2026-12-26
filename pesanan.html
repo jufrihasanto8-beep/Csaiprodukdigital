@@ -98,7 +98,7 @@
   }
 
   async function muat() {
-    data = await api('/api/orders?' + new URLSearchParams({ hari: $('hari').value, jenis, status: $('st').value }));
+    data = await api('/api/orders?' + new URLSearchParams({ hari: $('hari').value, jenis, status: $('st').value, produk: produkAktif() }));
     gambar();
   }
 
@@ -118,6 +118,7 @@
   });
   ['hari', 'st'].forEach(id => $(id).onchange = () => muat().catch(err => toast(err.message, true)));
   $('cari').addEventListener('input', gambar);
+  window.addEventListener('produkGanti', () => muat().catch(e => toast(e.message, true)));
   mulai(muat);
 }
 </script>

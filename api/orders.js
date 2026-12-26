@@ -16,7 +16,8 @@ module.exports = async (req, res) => {
     if (req.method === 'GET') {
       const hari = Math.min(Math.max(parseInt(req.query?.hari) || 30, 1), 365);
       const sejak = new Date(Date.now() - hari * 86400000).toISOString();
-      let q = `?workspace_id=eq.${W}&created_at=gte.${sejak}&order=created_at.desc&limit=1000`;
+      const fp = UUID.test(req.query?.produk || '') ? `&product_id=eq.${req.query.produk}` : '';
+      let q = `?workspace_id=eq.${W}${fp}&created_at=gte.${sejak}&order=created_at.desc&limit=1000`;
       if (['gratis', 'berbayar'].includes(req.query?.jenis)) q += `&jenis=eq.${req.query.jenis}`;
       if (['belum', 'terkirim', 'gagal'].includes(req.query?.status)) q += `&status_kirim=eq.${req.query.status}`;
       const rows = await sbGet('orders', q);

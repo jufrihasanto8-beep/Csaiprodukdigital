@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="img/logo-adsy.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Closing · Botwa Digital</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/botwa-ui.css">
+<link rel="stylesheet" href="css/dash.css">
+<link rel="stylesheet" href="css/botwa-digital.css">
+</head>
+<body>
+<script>if(localStorage.getItem('cs_theme')==='light')document.body.classList.add('light');</script>
+<div id="toast" role="status"></div>
+<div class="app-layout">
+<div id="sidebar"></div>
+<div class="main-content">
+  <div class="ph">
+    <div class="ph-left"><h1>📈 Closing</h1><p>Order berbayar yang sudah di-ACC</p></div>
+    <div class="ph-right"><select class="ctrl2" id="hari" aria-label="Periode"><option value="1">Hari ini</option><option value="7">7 hari</option><option value="14">14 hari</option><option value="30" selected>30 hari</option><option value="90">90 hari</option></select><button class="icon-btn2" type="button" id="refresh">↻ Refresh</button><button class="icon-btn2" type="button" id="theme-btn" onclick="toggleTheme()" title="Ganti tema">🌙</button></div>
+  </div>
+  <div id="banner-slot"></div>
+  <div class="stat-row">
+    <div class="sc green"><div class="sc-icon green">🏆</div><div class="sc-body"><div class="sc-label">Closing</div><div class="sc-num" id="st-closing">0</div><div class="sc-sub" id="st-closing-sub">order ACC</div></div></div><div class="sc yellow"><div class="sc-icon yellow">💰</div><div class="sc-body"><div class="sc-label">Omset</div><div class="sc-num" id="st-omset">0</div><div class="sc-sub" id="st-omset-sub">total transfer ACC</div></div></div><div class="sc blue"><div class="sc-icon blue">👤</div><div class="sc-body"><div class="sc-label">Pembeli Unik</div><div class="sc-num" id="st-pembeli">0</div><div class="sc-sub" id="st-pembeli-sub">nomor WA berbeda</div></div></div><div class="sc purple"><div class="sc-icon purple">🧮</div><div class="sc-body"><div class="sc-label">Rata-rata</div><div class="sc-num" id="st-rata">0</div><div class="sc-sub" id="st-rata-sub">per order</div></div></div>
+  </div>
+  <div class="tc">
+    <div class="tc-hdr"><div class="tc-hdr-left"><div class="tc-hdr-icon">📈</div><div><div class="tc-hdr-title">Order closing (sudah ACC)</div><div class="tc-hdr-sub" id="sub">—</div></div></div><a class="btn-console" href="qc.html">QC Transfer ↗</a></div>
+    <div class="tc-toolbar"><div class="search2"><span style="color:var(--text-2);font-size:13px">🔍</span><input type="text" id="cari" placeholder="Cari nama, nomor, paket..." aria-label="Cari closing"></div></div>
+    <div class="tc-wrap"><table><thead><tr><th>Pelanggan</th><th>Produk & Paket</th><th>Total</th><th>ACC</th><th>Link</th><th>Aksi</th></tr></thead><tbody id="tb"></tbody></table></div>
+  </div>
+</div>
+</div>
+<script src="js/theme.js"></script>
+<script src="js/admin.js"></script>
+<script>
+{
+  nav('closing.html');
+  const $ = id => document.getElementById(id);
+  const telp = n => { const s = String(n || ''); return s.startsWith('62') ? '0' + s.slice(2) : s || '—'; };
+  const custCell = (nama, wa, sub) => `<div class="cust-cell"><div class="c-av" style="background:${warnaAvatar(nama || wa)}">${esc(inisial(nama || wa))}</div><div><div class="c-name">${esc(nama || telp(wa))}</div><div class="c-role">${esc(sub || telp(wa))}</div></div></div>`;
+  let rows = [];
+  function gambar() {
+    const q = $('cari').value.trim().toLowerCase();
+    const list = rows.filter(o => !q || [o.customer_nama, o.customer_phone, o.paket_nama, o.product_nama, o.orderadsy_id].some(v => String(v || '').toLowerCase().includes(q)));
+    $('tb').innerHTML = list.length ? list.map(o => `<tr>
+      <td>${custCell(o.customer_nama, o.customer_phone, telp(o.customer_phone))}</td>
+      <td><div class="c-name">${esc(o.paket_nama || '-')}</div><div class="c-role">${esc(o.product_nama || '')}${o.orderadsy_id ? ' · ' + esc(o.orderadsy_id) : ''}</div></td>
+      <td class="num-cell">${rp(o.total)}</td>
+      <td class="muted-cell">${esc(tgl(o.qc_at))}</td>
+      <td><span class="bdg ${o.status_kirim === 'terkirim' ? 'bdg-aktif' : 'bdg-eskal'}">${o.status_kirim === 'terkirim' ? 'Terkirim' : o.status_kirim === 'gagal' ? 'Gagal' : 'Belum'}</span></td>
+      <td>${o.conv_id ? `<a class="btn-buka" href="percakapan.html?id=${encodeURIComponent(o.conv_id)}">Buka chat</a>` : ''}</td></tr>`).join('')
+      : '<tr><td colspan="6" class="empty-cell"><div class="e-icon">🏆</div><p>Belum ada closing di periode ini.</p></td></tr>';
+  }
+  async function muat() {
+    const d = await api('/api/dashboard?aksi=closing&' + qsDasar(rentangHari(+$('hari').value)));
+    rows = d.items;
+    const r = d.ringkasan;
+    $('st-closing').textContent = r.closing; $('st-omset').textContent = rp(r.omset); $('st-omset').style.fontSize = '20px';
+    $('st-pembeli').textContent = r.pembeli; $('st-rata').textContent = rp(r.rata2); $('st-rata').style.fontSize = '20px';
+    $('st-closing-sub').textContent = `${r.terkirim} link terkirim`;
+    $('sub').textContent = `${r.closing} order · ${rp(r.omset)}`;
+    gambar();
+  }
+  $('hari').onchange = () => muat().catch(e => toast(e.message, true));
+  $('cari').oninput = gambar;
+  $('refresh').onclick = () => muat().catch(e => toast(e.message, true));
+  window.addEventListener('produkGanti', () => muat().catch(e => toast(e.message, true)));
+  mulai(muat);
+}
+</script>
+</body>
+</html>
