@@ -1,11 +1,12 @@
 /**
- * Produk (dashboard, perlu password).
+ * Produk (dashboard, login). Lihat: owner & CS. Simpan/hapus: owner.
+ *  Semua dibatasi workspace yang login. WA session id hanya bisa diubah superadmin (lihat api/superadmin.js).
  *  GET                              → daftar produk
  *  POST {action:'simpan', product}  → insert / update
  *  POST {action:'hapus', id}
  */
 const { sbGet, sbPost, sbPatch, sbDelete, bacaBody } = require('./_lib/helpers');
-const { tolakKalauBukanAdmin } = require('./_lib/admin');
+const { wajibLogin } = require('./_lib/auth');
 const { linkAman } = require('./_lib/paket');
 
 const KOLOM = ['nama', 'kode_orderadsy', 'aktif', 'wa_session_id', 'paket', 'link_order', 'ebook_gratis',
@@ -40,35 +41,40 @@ function bersihkan(p) {
 }
 
 module.exports = async (req, res) => {
-  if (tolakKalauBukanAdmin(req, res)) return;
+  const s = await wajibLogin(req, res); if (!s) return;
+  const W = s.workspace.id;
   try {
     if (req.method === 'GET') {
-      const rows = await sbGet('products', '?order=created_at.asc');
+      const rows = await sbGet('products', `?workspace_id=eq.${W}&order=created_at.asc`);
       return res.status(200).json(rows.map(r => ({ ...r, ai_api_key: r.ai_api_key ? '••••' : '' })));
     }
+    if (s.role !== 'owner') return res.status(403).json({ error: 'Hanya pemilik workspace yang bisa mengubah produk' });
     const b = await bacaBody(req);
     if (b.action === 'simpan') {
       const { data, salah } = bersihkan(b.product || {});
       if (salah.length) return res.status(400).json({ error: salah.join('; ') });
       if (data.ai_api_key === '••••') delete data.ai_api_key;
+      // Nomor WA (session VPS) dipasang superadmin; pemilik biasa tidak bisa mengubahnya
+      if (!s.user.is_superadmin) delete data.wa_session_id;
       if (b.product?.id) {
         if (!UUID.test(b.product.id)) return res.status(400).json({ error: 'id tidak valid' });
-        const r = await sbPatch('products', `?id=eq.${b.product.id}`, data);
-        return res.status(200).json({ ok: true, product: r[0] });
+        const r = await sbPatch('products', `?id=eq.${b.product.id}&workspace_id=eq.${W}`, data);
+        if (!r.length) return res.status(404).json({ error: 'Produk tidak ditemukan' });
+        return res.status(200).json({ ok: true, product: { ...r[0], ai_api_key: r[0].ai_api_key ? '••••' : '' } });
       }
       if (!data.nama) return res.status(400).json({ error: 'Nama produk wajib' });
-      const r = await sbPost('products', data);
-      return res.status(200).json({ ok: true, product: r[0] });
+      const r = await sbPost('products', { ...data, workspace_id: W });
+      return res.status(200).json({ ok: true, product: { ...r[0], ai_api_key: r[0].ai_api_key ? '••••' : '' } });
     }
     if (b.action === 'hapus') {
       if (!UUID.test(b.id || '')) return res.status(400).json({ error: 'id tidak valid' });
-      await sbDelete('products', `?id=eq.${b.id}`);
+      await sbDelete('products', `?id=eq.${b.id}&workspace_id=eq.${W}`);
       return res.status(200).json({ ok: true });
     }
     return res.status(400).json({ error: 'action tidak dikenal' });
   } catch (e) {
     console.error('[products]', e);
     const dobel = /duplicate|unique/i.test(e.message);
-    return res.status(dobel ? 409 : 500).json({ error: dobel ? 'Kode order ADSY atau WA session id sudah dipakai produk lain' : e.message });
+    return res.status(dobel ? 409 : 500).json({ error: dobel ? 'Kode order sudah dipakai produk lain di workspace ini, atau WA session id sudah dipakai' : e.message });
   }
 };

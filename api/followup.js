@@ -8,13 +8,15 @@
  *    - dingin            : belum dapat gratis & belum beli (jeda 2 jam)
  *    Tidak di-FU: order sedang dicek, sudah pernah beli, batal.
  *    Hanya kalau pesan terakhir dari bot (customer tidak sedang menunggu jawaban).
+ * Workspace yang pending / disuspend dilewati (tidak kirim apa pun).
  */
 const crypto = require('crypto');
-const { sbGet, sbPost, rp } = require('./_lib/helpers');
+const { sbGet, sbPost, sbDelete, rp } = require('./_lib/helpers');
 const { kirimTeks } = require('./_lib/send');
 const { kirimOrder } = require('./_lib/kirim-link');
 const { simpanPesan } = require('./_lib/customer');
 const { formatPaket, linkAman } = require('./_lib/paket');
+const { ambilWorkspace, wsAktif } = require('./_lib/auth');
 
 const MAKS_FU_PER_JALAN = 10;
 const MAKS_HARI = 3;
@@ -50,12 +52,18 @@ module.exports = async (req, res) => {
   if (!secretOK(req.query?.secret || req.headers['x-cron-secret'])) return res.status(401).json({ error: 'Unauthorized' });
   const mulai = Date.now();
   const hasil = { kirim_ulang: [], fu: [] };
+  const cacheWs = {};
+  const aktif = async id => {
+    if (!(id in cacheWs)) cacheWs[id] = wsAktif(await ambilWorkspace(id).catch(() => null));
+    return cacheWs[id];
+  };
 
   try {
     // ── 1. Link order ACC yang belum terkirim ────────────────────
-    const tertunda = await sbGet('orders', `?jenis=eq.berbayar&qc_status=eq.approved&status_kirim=eq.belum&qc_at=lt.${new Date(Date.now() - 2 * 60000).toISOString()}&order=qc_at.asc&limit=5`);
+    const tertunda = await sbGet('orders', `?jenis=eq.berbayar&qc_status=eq.approved&status_kirim=eq.belum&qc_at=lt.${new Date(Date.now() - 2 * 60000).toISOString()}&order=qc_at.asc&limit=30`);
     for (const o of tertunda) {
-      if (Date.now() - mulai > 20000) break;
+      if (Date.now() - mulai > 20000 || hasil.kirim_ulang.length >= 5) break;
+      if (!(await aktif(o.workspace_id))) continue;
       const r = await kirimOrder(o.id).catch(e => ({ ok: false, error: e.message }));
       hasil.kirim_ulang.push({ id: o.id, ...r });
     }
@@ -63,7 +71,7 @@ module.exports = async (req, res) => {
     // ── 2. Follow up ─────────────────────────────────────────────
     const sejak = new Date(Date.now() - MAKS_HARI * 86400000).toISOString();
     const convs = await sbGet('conversations',
-      `?status=in.(baru,aktif)&last_msg_at=gte.${sejak}&order=last_msg_at.asc&limit=200&select=id,product_id,customer_id,state,last_msg_at,sumber`);
+      `?status=in.(baru,aktif)&last_msg_at=gte.${sejak}&order=last_msg_at.asc&limit=200&select=id,workspace_id,product_id,customer_id,state,last_msg_at,sumber`);
     const hariIni = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); // tanggal WIB
     let terkirim = 0;
     const cacheProduk = {};
@@ -73,6 +81,7 @@ module.exports = async (req, res) => {
       const s = c.state || {};
       const tahap = tahapFU(s);
       if (!tahap) continue;
+      if (!(await aktif(c.workspace_id))) continue;
 
       const [last] = await sbGet('conv_messages', `?conversation_id=eq.${c.id}&order=created_at.desc&limit=1&select=role,created_at`);
       if (!last || last.role === 'customer') continue;
@@ -82,7 +91,7 @@ module.exports = async (req, res) => {
       if (log.some(l => l.hari === hariIni) || log.length >= MAKS_HARI) continue;
 
       const product = cacheProduk[c.product_id] || (cacheProduk[c.product_id] = (await sbGet('products', `?id=eq.${c.product_id}&aktif=eq.true&limit=1`))[0]);
-      if (!product?.wa_session_id) continue;
+      if (!product?.wa_session_id || product.workspace_id !== c.workspace_id) continue;
       const [cust] = await sbGet('customers', `?id=eq.${c.customer_id}&limit=1`);
       if (!cust) continue;
 
@@ -102,6 +111,8 @@ module.exports = async (req, res) => {
         hasil.fu.push({ conv: c.id, tahap, error: e.message });
       }
     }
+    // Bersihkan sesi login yang sudah kedaluwarsa
+    await sbDelete('sessions', `?expires_at=lt.${new Date().toISOString()}`).catch(() => {});
     return res.status(200).json({ ok: true, ...hasil });
   } catch (e) {
     console.error('[followup]', e);

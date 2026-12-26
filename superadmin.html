@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="img/logo-adsy.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Semua Workspace · Botwa Digital</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/botwa-ui.css">
+<link rel="stylesheet" href="css/botwa-digital.css">
+</head>
+<body>
+<script>if(localStorage.getItem('cs_theme')==='light')document.body.classList.add('light');</script>
+<div id="toast"></div>
+<div class="app-layout">
+<div id="sidebar"></div>
+
+<div class="main-content">
+  <div class="page-header">
+    <div>
+      <h1>🛡️ Semua Workspace</h1>
+      <p>Aktifkan pendaftar baru, suspend, dan pasang nomor WA (session VPS) ke produk</p>
+    </div>
+    <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" title="Ganti tema">🌙</button>
+  </div>
+
+  <div class="page-body">
+    <div class="filter-tabs" id="tabs">
+      <button class="s-tab active" type="button" data-f="semua">Semua</button>
+      <button class="s-tab" type="button" data-f="pending">Menunggu aktivasi</button>
+      <button class="s-tab" type="button" data-f="aktif">Aktif</button>
+      <button class="s-tab" type="button" data-f="suspend">Disuspend</button>
+    </div>
+    <div id="list"><div class="empty">Memuat...</div></div>
+  </div>
+</div>
+</div>
+
+<script src="js/theme.js"></script>
+<script src="js/admin.js"></script>
+<script>
+{
+  nav('superadmin.html');
+  const $ = id => document.getElementById(id);
+  const LABEL = { aktif: 'Aktif', pending: 'Menunggu aktivasi', suspend: 'Disuspend' };
+  let data = [], f = 'semua';
+
+  function gambar() {
+    const rows = data.filter(w => f === 'semua' || w.status === f);
+    $('list').innerHTML = rows.length ? rows.map(w => `<div class="ws-card">
+      <div class="ws-row">
+        <div class="grow">
+          <div class="ws-nama">${esc(w.nama)}${w.utama ? ' · workspace utama' : ''}</div>
+          <div class="ws-sub">${w.owner ? `${esc(w.owner.nama)} · ${esc(w.owner.email)}` : 'Belum ada owner'} · ${w.jumlah_anggota} anggota · daftar ${tgl(w.created_at)}</div>
+        </div>
+        <span class="st-badge ${esc(w.status)}">${LABEL[w.status] || esc(w.status)}</span>
+        ${w.utama ? '' : `
+          ${w.status !== 'aktif' ? `<button class="btn-primary" type="button" data-status="aktif" data-ws="${esc(w.id)}">Aktifkan</button>` : ''}
+          ${w.status === 'aktif' ? `<button class="btn-danger" type="button" data-status="suspend" data-ws="${esc(w.id)}">Suspend</button>` : ''}
+          ${w.owner ? `<button class="btn btn-sm" type="button" data-reset="${esc(w.id)}">Reset password owner</button>` : ''}`}
+      </div>
+      ${w.produk.length ? w.produk.map(p => `<div class="ws-row"><div class="produk-sesi">
+          <span class="ws-sub" style="min-width:160px">📦 ${esc(p.nama)}${p.aktif ? '' : ' (nonaktif)'}</span>
+          <input class="sesi-input" data-sesi="${esc(p.id)}" value="${esc(p.wa_session_id || '')}" placeholder="WA session id di VPS" aria-label="WA session id ${esc(p.nama)}">
+          <button class="btn btn-sm" type="button" data-simpan-sesi="${esc(p.id)}">Simpan nomor</button>
+        </div></div>`).join('') : '<div class="ws-sub">Belum ada produk.</div>'}
+    </div>`).join('') : '<div class="empty">Tidak ada workspace di filter ini.</div>';
+  }
+
+  async function muat() {
+    if (!isSuperadmin()) { $('list').innerHTML = '<div class="empty">Halaman ini khusus superadmin.</div>'; return; }
+    data = await api('/api/superadmin');
+    gambar();
+  }
+
+  $('tabs').addEventListener('click', e => {
+    const b = e.target.closest('[data-f]'); if (!b) return;
+    f = b.dataset.f;
+    document.querySelectorAll('#tabs .s-tab').forEach(x => x.classList.toggle('active', x === b));
+    gambar();
+  });
+
+  $('list').addEventListener('click', async e => {
+    const st = e.target.closest('[data-status]');
+    if (st) {
+      if (st.dataset.status === 'suspend' && st.dataset.yakin !== '1') { st.dataset.yakin = '1'; st.textContent = 'Klik lagi untuk suspend'; return; }
+      try { await api('/api/superadmin', { method: 'POST', body: { action: 'status', workspace_id: st.dataset.ws, status: st.dataset.status } }); toast('Status diubah'); await muat(); }
+      catch (x) { toast(x.message, true); }
+      return;
+    }
+    const rs = e.target.closest('[data-reset]');
+    if (rs) {
+      if (rs.dataset.yakin !== '1') { rs.dataset.yakin = '1'; rs.textContent = 'Klik lagi untuk reset'; return; }
+      try {
+        const r = await api('/api/superadmin', { method: 'POST', body: { action: 'reset-password', workspace_id: rs.dataset.reset } });
+        rs.outerHTML = `<div class="secret-box">Password sementara: ${esc(r.password_sementara)}<br><span class="hint">Kirim ke owner, minta langsung ganti di Akun.</span></div>`;
+      } catch (x) { toast(x.message, true); }
+      return;
+    }
+    const ss = e.target.closest('[data-simpan-sesi]');
+    if (ss) {
+      const id = ss.dataset.simpanSesi;
+      const val = document.querySelector(`[data-sesi="${CSS.escape(id)}"]`).value;
+      try { await api('/api/superadmin', { method: 'POST', body: { action: 'set-session', product_id: id, wa_session_id: val } }); toast('Nomor WA tersimpan'); }
+      catch (x) { toast(x.message, true); }
+    }
+  });
+
+  mulai(muat);
+}
+</script>
+</body>
+</html>

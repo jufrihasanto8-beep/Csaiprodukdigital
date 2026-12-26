@@ -7,6 +7,7 @@
  *  - Mau beli                  → [KIRIM_LINK_ORDER] → sistem kirim link form order ADSY
  *  - Sudah order di order ADSY → order dicari lewat nomor WA, bot bilang pembayaran sedang dicek
  */
+const crypto = require('crypto');
 const { sbGet, sbPost, sbPatch, normalizeWA, bacaBody } = require('./_lib/helpers');
 const { resolveAI, callClaude } = require('./_lib/ai');
 const { cariAtauBuatCustomer, cariAtauBuatPercakapan, updateState, simpanPesan, riwayatAI } = require('./_lib/customer');
@@ -15,6 +16,7 @@ const { bacaPenanda, hapusPenanda } = require('./_lib/markers');
 const { linkAman } = require('./_lib/paket');
 const { kirimTeks } = require('./_lib/send');
 const { kirimGratis } = require('./_lib/kirim-link');
+const { ambilWorkspace, wsAktif } = require('./_lib/auth');
 
 const SKIP_TYPES = ['protocolMessage', 'reactionMessage', 'senderKeyDistributionMessage', 'ephemeralMessage'];
 const AI_MODEL = process.env.AI_MODEL || 'claude-haiku-5-5';
@@ -22,7 +24,9 @@ const AI_MODEL = process.env.AI_MODEL || 'claude-haiku-5-5';
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(200).json({ ok: true, service: 'webhook botwa digital' });
   const body = await bacaBody(req);
-  if (!process.env.WEBHOOK_SECRET || body.secret !== process.env.WEBHOOK_SECRET) {
+  const a = String(process.env.WEBHOOK_SECRET || ''), b = String(body.secret || '');
+  const secretOK = a && b && crypto.timingSafeEqual(crypto.createHash('sha256').update(a).digest(), crypto.createHash('sha256').update(b).digest());
+  if (!secretOK) {
     return res.status(200).json({ ok: false, reason: 'invalid_secret' });
   }
 
@@ -46,10 +50,13 @@ module.exports = async (req, res) => {
 
     const [product] = await sbGet('products', `?wa_session_id=eq.${encodeURIComponent(sessionId)}&aktif=eq.true&limit=1`);
     if (!product) return res.status(200).json({ ok: false, reason: 'produk_tidak_ditemukan' });
+    // Workspace pending / suspend: tidak ada AI, tidak ada kirim WA
+    const ws = await ambilWorkspace(product.workspace_id);
+    if (!wsAktif(ws)) return res.status(200).json({ ok: false, reason: 'workspace_tidak_aktif' });
 
-    const customer = await cariAtauBuatCustomer(wa_number, body.push_name || null, reply_jid);
+    const customer = await cariAtauBuatCustomer(product.workspace_id, wa_number, body.push_name || null, reply_jid);
     const isCTWA = !!(referral?.ad_id || referral?.headline);
-    const { conv, baru: convBaru } = await cariAtauBuatPercakapan(customer.id, product.id, isCTWA ? 'ctwa' : 'inbound');
+    const { conv, baru: convBaru } = await cariAtauBuatPercakapan(product.workspace_id, customer.id, product.id, isCTWA ? 'ctwa' : 'inbound');
     if (isCTWA && conv.sumber === 'inbound') {
       await sbPatch('conversations', `?id=eq.${conv.id}`, { sumber: 'ctwa' }).catch(() => {});
       conv.sumber = 'ctwa';

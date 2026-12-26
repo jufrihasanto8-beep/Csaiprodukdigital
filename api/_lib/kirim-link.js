@@ -6,6 +6,7 @@
 const { sbGet, sbPost, sbPatch } = require('./helpers');
 const { kirimTeks } = require('./send');
 const { isiTemplate, cariPaket, linkAman } = require('./paket');
+const { ambilWorkspace, wsAktif } = require('./auth');
 
 const MAKS_COBA = 5;
 
@@ -17,7 +18,7 @@ async function kirimGratis({ product, conv, customer, sessionId }) {
   const teks = isiTemplate(product.pesan_gratis, { nama: customer.nama, judul: g.judul, link });
   await kirimTeks(sessionId, customer.reply_jid || customer.wa_number, teks);
   await sbPost('orders', {
-    product_id: product.id, customer_id: customer.id, conversation_id: conv.id, jenis: 'gratis',
+    workspace_id: product.workspace_id, product_id: product.id, customer_id: customer.id, conversation_id: conv.id, jenis: 'gratis',
     paket_nama: g.judul, link, total: 0, qc_status: 'approved', status_kirim: 'terkirim', terkirim_at: new Date().toISOString(),
     customer_nama: customer.nama, customer_phone: customer.wa_number, product_nama: product.nama,
   }, 'return=minimal').catch(e => console.error('[gratis] catat order gagal:', e.message));
@@ -37,6 +38,8 @@ async function kirimOrder(orderId) {
       sbGet('customers', `?id=eq.${order.customer_id}&limit=1`),
     ]);
     if (!product?.wa_session_id) throw new Error('produk tidak punya WA session id');
+    if (product.workspace_id !== order.workspace_id) throw new Error('produk bukan milik workspace order ini');
+    if (!wsAktif(await ambilWorkspace(product.workspace_id))) throw new Error('workspace belum aktif / disuspend');
     if (!customer) throw new Error('customer tidak ditemukan');
     const paket = cariPaket(product, order.paket_kode || order.paket_nama);
     const link = linkAman(paket?.link || order.link);

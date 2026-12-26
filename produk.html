@@ -67,7 +67,8 @@
         </div>
         <div class="form-row">
           <div class="form-group"><label for="f-kode">Kode Produk di Order ADSY</label><input id="f-kode" placeholder="sama persis dengan di order ADSY"></div>
-          <div class="form-group"><label for="f-session">WA Session ID (VPS)</label><input id="f-session" placeholder="nama session worker di VPS"></div>
+          <div class="form-group"><label for="f-session">WA Session ID (VPS)</label><input id="f-session" placeholder="nama session worker di VPS">
+            <div class="hint" id="hint-session" hidden>Nomor WA dipasang admin platform. Hubungi admin untuk menyambungkan nomor.</div></div>
         </div>
         <div class="form-group"><label for="f-linkorder">Link Form Order ADSY</label><input id="f-linkorder" type="url" placeholder="https://orderadsy.vercel.app/...">
           <div class="hint">Dikirim bot ke lead CTWA yang mau beli.</div></div>
@@ -153,7 +154,7 @@
           <div class="prod-meta">Ebook gratis: <span>${x.ebook_gratis?.link ? esc(x.ebook_gratis.judul || 'ada') : 'belum diisi'}</span>${x.gratis_otomatis_ctwa && x.ebook_gratis?.link ? ' · otomatis CTWA' : ''}</div>
           <div style="margin-top:8px">${pk.map(y => `<span class="pk-chip${y.prioritas ? ' utama' : ''}${y.link ? '' : ' tanpa-link'}">${y.prioritas ? '⭐ ' : ''}${esc(y.kode || '')} ${esc(y.nama || '')} = ${rp(y.harga)}${y.link ? '' : ' · tanpa link'}</span>`).join('')}</div>
         </div>
-        <div class="prod-footer"><button class="btn btn-sm" type="button" data-edit="${esc(x.id)}">✏️ Edit</button></div>
+        <div class="prod-footer"><button class="btn btn-sm" type="button" data-edit="${esc(x.id)}">${isOwner() ? '✏️ Edit' : '👁 Lihat'}</button></div>
       </div>`;
     }).join('') : `<div class="empty">${produk.length ? 'Tidak ada produk di filter ini.' : 'Belum ada produk. Klik + Tambah Produk.'}</div>`;
   }
@@ -164,13 +165,16 @@
     $('modal-title').textContent = prod.id ? `Edit: ${prod.nama}` : 'Tambah Produk';
     $('f-nama').value = prod.nama || ''; $('f-kode').value = prod.kode_orderadsy || ''; $('f-aktif').value = String(prod.aktif !== false);
     $('f-session').value = prod.wa_session_id || ''; $('f-linkorder').value = prod.link_order || '';
+    // WA session hanya bisa diubah superadmin; CS hanya bisa melihat
+    $('f-session').disabled = !isSuperadmin(); $('hint-session').hidden = isSuperadmin();
+    $('simpan').hidden = !isOwner();
     $('g-judul').value = prod.ebook_gratis?.judul || ''; $('g-link').value = prod.ebook_gratis?.link || '';
     $('f-auto').checked = prod.gratis_otomatis_ctwa !== false; $('f-pesan-gratis').value = prod.pesan_gratis || '';
     $('f-pengantar').value = prod.pesan_pengantar || '';
     $('f-qc').value = prod.qc_group_jid || ''; $('f-recap').value = prod.recap_group_jid || '';
     $('f-knowledge').value = prod.product_knowledge || ''; $('f-persona').value = prod.persona_cs_nama || ''; $('f-gaya').value = prod.persona_cs_gaya || '';
     $('f-provider').value = prod.ai_provider || ''; $('f-aikey').value = prod.ai_api_key || '';
-    $('hapus').hidden = !prod.id; $('hapus').dataset.yakin = ''; $('hapus').textContent = 'Hapus Produk';
+    $('hapus').hidden = !prod.id || !isOwner(); $('hapus').dataset.yakin = ''; $('hapus').textContent = 'Hapus Produk';
     gambarPaket(); pindahTab('info');
     $('modal').classList.add('open');
     $('f-nama').focus();
@@ -217,7 +221,7 @@
     const gJudul = $('g-judul').value.trim(), gLink = $('g-link').value.trim();
     const data = {
       id: p?.id, nama: $('f-nama').value.trim(), kode_orderadsy: $('f-kode').value.trim(), aktif: $('f-aktif').value === 'true',
-      wa_session_id: $('f-session').value.trim(), link_order: $('f-linkorder').value.trim(), paket,
+      ...(isSuperadmin() ? { wa_session_id: $('f-session').value.trim() } : {}), link_order: $('f-linkorder').value.trim(), paket,
       ebook_gratis: (gJudul || gLink) ? { judul: gJudul, link: gLink } : null,
       gratis_otomatis_ctwa: $('f-auto').checked, pesan_gratis: $('f-pesan-gratis').value, pesan_pengantar: $('f-pengantar').value,
       qc_group_jid: $('f-qc').value.trim(), recap_group_jid: $('f-recap').value.trim(),
@@ -240,7 +244,7 @@
     catch (err) { toast(err.message, true); }
   };
 
-  async function muat() { produk = await api('/api/products'); gambarGrid(); }
+  async function muat() { $('tambah').hidden = !isOwner(); produk = await api('/api/products'); gambarGrid(); }
   mulai(muat);
 }
 </script>
