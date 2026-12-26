@@ -3,7 +3,7 @@ let SAYA = null;      // { user, workspace, role } setelah mulai()
 let _navAktif = '';
 
 function keLogin() {
-  const hal = location.pathname.split('/').pop() || 'produk.html';
+  const hal = location.pathname.split('/').pop() || 'ringkasan.html';
   location.href = 'login.html' + (/^[a-z-]+\.html$/.test(hal) ? '?lanjut=' + encodeURIComponent(hal) : '');
 }
 
@@ -29,12 +29,81 @@ const isSuperadmin = () => !!SAYA?.user?.is_superadmin;
 // Ikon sama dengan sidebar Botwa
 const SVG = (d) => `<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'>${d}</svg>`;
 const IKON = {
-  produk: SVG("<path d='m7.5 4.27 9 5.15'/><path d='M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z'/><path d='m3.3 7 8.7 5 8.7-5'/><path d='M12 22V12'/>"),
-  qc: SVG("<path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/><polyline points='10 9 9 9 8 9'/>"),
+  ringkasan: SVG("<line x1='18' y1='20' x2='18' y2='10'/><line x1='12' y1='20' x2='12' y2='4'/><line x1='6' y1='20' x2='6' y2='14'/>"),
+  percakapan: SVG("<path d='M7.9 20A9 9 0 1 0 4 16.1L2 22Z'/>"),
+  cases: SVG("<rect x='3' y='5' width='6' height='6' rx='1'/><path d='m3 17 2 2 4-4'/><path d='M13 6h8'/><path d='M13 12h8'/><path d='M13 18h8'/>"),
+  pelanggan: SVG("<path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/><circle cx='9' cy='7' r='4'/><path d='M22 21v-2a4 4 0 0 0-3-3.87'/><path d='M16 3.13a4 4 0 0 1 0 7.75'/>"),
+  closing: SVG("<polyline points='22 7 13.5 15.5 8.5 10.5 2 17'/><polyline points='16 7 22 7 22 13'/>"),
   pesanan: SVG("<path d='M11 21H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5'/><path d='M22 13V6a2 2 0 0 0-2-2h-5'/><rect x='9' y='11' width='6' height='11' rx='1'/><path d='M9 7h6'/>"),
-  workspace: SVG("<path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/><circle cx='9' cy='7' r='4'/><path d='M22 21v-2a4 4 0 0 0-3-3.87'/><path d='M16 3.13a4 4 0 0 1 0 7.75'/>"),
+  qc: SVG("<path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/><polyline points='10 9 9 9 8 9'/>"),
+  followup: SVG("<path d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9'/><path d='M10.3 21a1.94 1.94 0 0 0 3.4 0'/>"),
+  produk: SVG("<path d='m7.5 4.27 9 5.15'/><path d='M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z'/><path d='m3.3 7 8.7 5 8.7-5'/><path d='M12 22V12'/>"),
+  pengaturan: SVG("<path d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/><circle cx='12' cy='12' r='3'/>"),
   superadmin: SVG("<path d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/>"),
 };
+
+/* ── Pemilih produk (Semua Produk / 1 produk), disimpan di localStorage ── */
+const PRODUK_KEY = 'pd_produk';
+let DAFTAR_PRODUK = [];
+const WARNA = ['#3b82f6', '#8b5cf6', '#f59e0b', '#ef4444', '#06b6d4', '#10b981', '#f97316', '#ec4899'];
+function produkAktif() {
+  const id = localStorage.getItem(PRODUK_KEY) || '';
+  return DAFTAR_PRODUK.some(p => p.id === id) ? id : '';
+}
+function setProdukAktif(id) {
+  if (id) localStorage.setItem(PRODUK_KEY, id); else localStorage.removeItem(PRODUK_KEY);
+  window.dispatchEvent(new CustomEvent('produkGanti', { detail: id }));
+}
+function inisial(n) { return String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?'; }
+function warnaAvatar(n) { let h = 0; for (const c of String(n || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return WARNA[h % WARNA.length]; }
+
+/* Query string standar: produk + rentang tanggal */
+function qsDasar(extra = {}) {
+  const p = new URLSearchParams();
+  const pr = produkAktif(); if (pr) p.set('produk', pr);
+  for (const [k, v] of Object.entries(extra)) if (v != null && v !== '') p.set(k, v);
+  return p.toString();
+}
+function rentangHari(n) {
+  const dari = new Date(); dari.setHours(0, 0, 0, 0); dari.setDate(dari.getDate() - (n - 1));
+  return { dari: dari.toISOString() };
+}
+
+function gambarPemilihProduk() {
+  const root = document.getElementById('prod-sw-root');
+  if (!root) return;
+  if (!DAFTAR_PRODUK.length) { root.innerHTML = ''; return; }
+  const aktif = DAFTAR_PRODUK.find(p => p.id === produkAktif());
+  const idx = aktif ? DAFTAR_PRODUK.indexOf(aktif) : -1;
+  const av = aktif ? `<div class="prod-sw-av" style="background:${WARNA[idx % WARNA.length]}">${esc(inisial(aktif.nama))}</div>` : '<div class="prod-sw-av all">📋</div>';
+  const sub = aktif ? (aktif.wa_session_id ? '<span style="color:#22c55e">● Nomor WA tersambung</span>' : '<span style="color:#f59e0b">● Nomor WA belum dipasang</span>') : `${DAFTAR_PRODUK.length} produk`;
+  root.innerHTML = `<div class="prod-sw-trigger" id="ps-trigger" role="button" tabindex="0" aria-haspopup="listbox">
+      ${av}<div class="prod-sw-info"><div class="prod-sw-name">${esc(aktif ? aktif.nama : 'Semua Produk')}</div><div class="prod-sw-sub">${sub}</div></div>
+      <div class="prod-sw-arrow">▼</div></div>`;
+  const trig = document.getElementById('ps-trigger');
+  const buka = e => {
+    e.stopPropagation();
+    const ada = document.getElementById('ps-drop');
+    if (ada) { ada.remove(); trig.classList.remove('open'); return; }
+    trig.classList.add('open');
+    const r = trig.getBoundingClientRect();
+    const opsi = [{ id: '', nama: 'Semua Produk', sub: `${DAFTAR_PRODUK.length} produk` }, ...DAFTAR_PRODUK.map(p => ({ id: p.id, nama: p.nama, sub: p.aktif ? 'Aktif' : 'Nonaktif' }))];
+    document.body.insertAdjacentHTML('beforeend', `<div class="prod-sw-dropdown" id="ps-drop" role="listbox" style="top:${r.bottom + 4}px;left:${r.left}px;width:${r.width}px">
+      ${opsi.map((o, i) => `${i === 1 ? '<div class="prod-sw-divider"></div>' : ''}<div class="prod-sw-opt${o.id === produkAktif() ? ' active' : ''}" data-pid="${esc(o.id)}" role="option">
+        ${o.id ? `<div class="prod-sw-opt-av" style="background:${WARNA[(i - 1) % WARNA.length]}">${esc(inisial(o.nama))}</div>` : '<div class="prod-sw-opt-av all">📋</div>'}
+        <div class="prod-sw-opt-info"><div class="prod-sw-opt-name">${esc(o.nama)}</div><div class="prod-sw-opt-sub">${esc(o.sub)}</div></div>
+        ${o.id === produkAktif() ? '<div class="prod-sw-opt-check">✓</div>' : ''}</div>`).join('')}</div>`);
+    document.getElementById('ps-drop').addEventListener('click', ev => {
+      const o = ev.target.closest('[data-pid]'); if (!o) return;
+      document.getElementById('ps-drop').remove();
+      setProdukAktif(o.dataset.pid);
+      gambarPemilihProduk();
+    });
+  };
+  trig.onclick = buka;
+  trig.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') buka(e); };
+}
+document.addEventListener('click', () => { const d = document.getElementById('ps-drop'); if (d) { d.remove(); document.getElementById('ps-trigger')?.classList.remove('open'); } });
 
 /* Sidebar ala Botwa. Halaman menyediakan <div id="sidebar"></div> */
 function nav(aktif) {
@@ -45,23 +114,36 @@ function nav(aktif) {
 function gambarNav() {
   const sb = document.getElementById('sidebar');
   if (!sb) return;
-  const menu = [['produk.html', 'produk', 'Produk Digital'], ['qc.html', 'qc', 'QC Transfer'], ['pesanan.html', 'pesanan', 'Pesanan']];
-  if (SAYA) menu.push(['workspace.html', 'workspace', isOwner() ? 'Workspace & Tim' : 'Akun Saya']);
+  const menu = [
+    ['ringkasan.html', 'ringkasan', 'Ringkasan'],
+    ['percakapan.html', 'percakapan', 'Percakapan', '<span class="sbadge" id="badge-percakapan" style="display:none">0</span>'],
+    ['cases.html', 'cases', 'Cases'],
+    ['pelanggan.html', 'pelanggan', 'Pelanggan'],
+    ['closing.html', 'closing', 'Closing'],
+    ['pesanan.html', 'pesanan', 'Pesanan'],
+    ['qc.html', 'qc', 'QC Transfer'],
+    ['followup.html', 'followup', 'Follow-up'],
+    ['produk.html', 'produk', 'Katalog & SOP'],
+  ];
+  const akun = [['workspace.html', 'pengaturan', SAYA && !isOwner() ? 'Akun Saya' : 'Pengaturan']];
   const admin = isSuperadmin() ? [['superadmin.html', 'superadmin', 'Semua Workspace']] : [];
-  const item = ([h, ik, t]) => `<a class="sb-item${h === _navAktif ? ' active' : ''}" href="${h}"><span class="si">${IKON[ik]}</span> ${t}</a>`;
+  const item = ([h, ik, t, extra = '']) => `<a class="sb-item${h === _navAktif ? ' active' : ''}" href="${h}"><span class="si">${IKON[ik]}</span> ${t}${extra}</a>`;
   const nama = SAYA?.user?.nama || '...';
   sb.innerHTML = `
     <div class="sb-brand">
       <img src="img/logo-adsy.png" class="sb-logo" style="background:none;object-fit:contain;" alt="">
-      <div><div class="sb-title">Botwa Digital</div><div class="sb-subtitle">${esc(SAYA?.workspace?.nama || 'CS AI Produk Digital')}</div></div>
+      <div style="min-width:0"><div class="sb-title">Botwa Digital</div><div class="sb-subtitle" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(SAYA?.workspace?.nama || 'CS AI Produk Digital')}</div></div>
     </div>
+    <div class="prod-switcher" id="prod-sw-root"></div>
     <div class="sb-nav">
-      <div class="sb-section">Menu</div>
       ${menu.map(item).join('')}
+      <div class="sb-divider"></div>
+      <div class="sb-section">Akun</div>
+      ${akun.map(item).join('')}
       ${admin.length ? `<div class="sb-section">Platform</div>${admin.map(item).join('')}` : ''}
     </div>
     <div class="sb-user">
-      <div class="sb-avatar">${esc(nama.charAt(0).toUpperCase())}</div>
+      <div class="sb-avatar">${esc(inisial(nama))}</div>
       <div style="flex:1;min-width:0">
         <div style="font-size:12px;font-weight:500;color:#e2e8f0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" class="sb-user-name">${esc(nama)}${SAYA?.role ? ` · ${SAYA.role === 'owner' ? 'Owner' : 'CS'}` : ''}</div>
         <button type="button" id="keluar" style="font-size:11px;color:#475569;border:none;background:none;cursor:pointer;padding:0">Logout</button>
@@ -71,13 +153,22 @@ function gambarNav() {
     try { await api('/api/akun', { method: 'POST', body: { action: 'logout' } }); } catch {}
     location.href = 'login.html';
   };
+  gambarPemilihProduk();
+}
+
+async function muatBadge() {
+  try {
+    const b = await api('/api/dashboard?aksi=badge');
+    const el = document.getElementById('badge-percakapan');
+    if (el) { el.textContent = b.percakapan; el.style.display = b.percakapan ? '' : 'none'; }
+  } catch {}
 }
 
 /* Banner kalau workspace belum aktif / disuspend */
 function gambarBanner() {
   const st = SAYA?.workspace?.status;
   if (!st || st === 'aktif' || document.getElementById('ws-banner')) return;
-  const body = document.querySelector('.page-body');
+  const body = document.getElementById('banner-slot') || document.querySelector('.page-body') || document.querySelector('.main-content');
   if (!body) return;
   const teks = st === 'suspend'
     ? 'Workspace ini sedang disuspend. Bot tidak membalas chat dan tidak mengirim WA. Hubungi admin.'
@@ -92,8 +183,10 @@ async function mulai(fn) {
     if (!me.login) return keLogin();
     if (!me.workspace) { toast('Akun ini belum punya workspace', true); return; }
     SAYA = me;
+    DAFTAR_PRODUK = await api('/api/products').then(r => Array.isArray(r) ? r : []).catch(() => []);
     gambarNav();
     gambarBanner();
+    muatBadge();
   } catch (e) { toast(e.message, true); return; }
   try { await fn(); } catch (e) { if (e.message !== 'Silakan login dulu') toast(e.message, true); }
 }

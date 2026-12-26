@@ -10,7 +10,7 @@
 const crypto = require('crypto');
 const { sbGet, sbPost, sbPatch, normalizeWA, bacaBody } = require('./_lib/helpers');
 const { resolveAI, callClaude } = require('./_lib/ai');
-const { cariAtauBuatCustomer, cariAtauBuatPercakapan, updateState, simpanPesan, riwayatAI } = require('./_lib/customer');
+const { cariAtauBuatCustomer, cariAtauBuatPercakapan, updateState, simpanPesan, tandaiPesanTerakhir, riwayatAI } = require('./_lib/customer');
 const { buildPrompt } = require('./_lib/prompt');
 const { bacaPenanda, hapusPenanda } = require('./_lib/markers');
 const { linkAman } = require('./_lib/paket');
@@ -68,6 +68,13 @@ module.exports = async (req, res) => {
     } catch (e) {
       if (/duplicate|unique/i.test(e.message)) return res.status(200).json({ ok: true, skipped: 'duplicate' });
       throw e;
+    }
+
+    await tandaiPesanTerakhir(conv.id, 'customer', isiSimpan);
+
+    // CS sudah ambil alih / AI dimatikan untuk chat ini → bot diam, CS balas dari dashboard
+    if (conv.status === 'eskalasi' || conv.ai_aktif === false) {
+      return res.status(200).json({ ok: true, action: 'cs_manual' });
     }
 
     const state = conv.state || {};

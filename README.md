@@ -29,6 +29,25 @@ Setiap pembeli daftar sendiri di `/daftar.html` dan dapat **workspace** sendiri.
 - Login pakai email + password (di-hash scrypt). Sesi disimpan di cookie HttpOnly 30 hari. Salah password 5x berturut-turut = akun dikunci 15 menit.
 - `ADMIN_PASSWORD` sekarang hanya dipakai **sekali** di `/setup.html` untuk membuat akun superadmin pertama. Setelah itu boleh dihapus dari Vercel.
 
+## Dashboard (gaya Botwa / Adsy CS AI)
+
+Sidebar sama urutannya dengan Botwa, plus **pemilih produk** ("Semua Produk" / 1 produk) yang memfilter semua halaman:
+
+| Menu | Isi |
+|---|---|
+| **Ringkasan** (`ringkasan.html`) | Lead, closing, closing rate, omset, eskalasi; grafik lead vs closing per hari; funnel lead → ebook gratis → order → ACC; sumber lead; per produk; paket terlaris |
+| **Percakapan** (`percakapan.html`) | Inbox 3 kolom seperti Botwa: tab Semua / Eskalasi / Live / Closing / Bermasalah, chat, CS balas manual lewat nomor WA produk, ambil alih (AI mati), AI ON/OFF per chat, Saran AI, Greeting, tandai selesai; panel kanan: ebook gratis & order berbayar, SLA 24 jam, customer memory + catatan (ikut dibaca AI) |
+| **Cases** | Eskalasi, transfer menunggu QC, link belum terkirim setelah ACC, transfer ditolak 7 hari |
+| **Pelanggan** | Semua kontak, pembeli vs lead, repeat order, catatan per pelanggan |
+| **Closing** | Order berbayar yang sudah ACC, omset, pembeli unik |
+| **Pesanan**, **QC Transfer** | Halaman lama, sekarang ikut pemilih produk |
+| **Follow-up** | Antrian & riwayat FU 7 hari, nyala/mati FU per produk |
+| **Katalog & SOP** (`produk.html`) | Editor produk, paket, ebook gratis, persona AI |
+| **Pengaturan** (`workspace.html`) | Workspace, secret order, tim, ganti password |
+
+"Bermasalah" untuk produk digital = transfer ditolak, atau order sudah ACC tapi link paket belum terkirim lebih dari 10 menit.
+Chat yang diambil alih CS / AI OFF tidak dibalas bot dan tidak di-follow up otomatis.
+
 ## Yang perlu ditambah di order ADSY
 
 Setelah customer upload bukti transfer untuk produk digital, **server** order ADSY (API route / serverless function, bukan kode di browser) mengirim:
@@ -100,6 +119,8 @@ Catatan:
 |---|---|
 | `sql/schema.sql` | Tabel untuk project Supabase baru (produk, customer, percakapan, pesan, order, log follow up) |
 | `sql/migrasi-001-akun-workspace.sql` | Akun, workspace, tim, sesi login + `workspace_id` di semua data. Data lama masuk workspace ADSY |
+| `sql/migrasi-002-dashboard.sql` | Kolom tambahan untuk dashboard: AI ON/OFF & eskalasi per chat, preview pesan terakhir, catatan pelanggan, FU per produk |
+| `api/dashboard.js`, `api/_lib/dash.js` | Data Ringkasan, Percakapan, Cases, Pelanggan, Closing, Follow-up + aksi chat (balas manual, ambil alih, AI ON/OFF, saran AI) |
 | `api/akun.js` | Daftar, login, logout, setup superadmin, ganti password, secret order, tim |
 | `api/superadmin.js` | Daftar semua workspace, aktifkan / suspend, pasang WA session id ke produk |
 | `api/webhook.js` | Pesan masuk dari VPS: AI balas, link ebook gratis, link order, jawab "sedang dicek" |
@@ -120,7 +141,7 @@ Catatan:
 ## Langkah setup
 
 1. **Repo GitHub baru** (sebaiknya private). Upload semua isi folder ini.
-2. **Supabase project baru** (region Singapore). SQL Editor → jalankan `sql/schema.sql`, lalu `sql/migrasi-001-akun-workspace.sql`. Kalau database sudah jalan, cukup jalankan file migrasi.
+2. **Supabase project baru** (region Singapore). SQL Editor → jalankan `sql/schema.sql`, lalu `sql/migrasi-001-akun-workspace.sql`, lalu `sql/migrasi-002-dashboard.sql`. Kalau database sudah jalan, jalankan migrasi yang belum.
 3. **Vercel**: import repo baru, isi Environment Variables sesuai `.env.example`, Deploy.
 4. **VPS**: ikuti `vps/README-VPS.md` (nomor WA baru, webhook ke `/api/webhook`, crontab).
 5. **Superadmin pertama**: buka `https://<domain>/setup.html`, isi `ADMIN_PASSWORD` + email & password login kamu. Sekali saja.
@@ -147,7 +168,7 @@ Catatan:
 
 ## Sudah dites
 
-`npm test` (Node 18+): 16 tes lulus, pakai database, VPS dan AI palsu: jalur CTWA (link gratis, link order, link karangan AI dibuang), order masuk (secret salah, paket tidak ada, nomor salah, kiriman dobel), chat saat QC, ACC kirim link paket yang benar, ACC dua kali, VPS mati lalu dikirim ulang cron, tolak; daftar / login / kunci akun / logout, setup superadmin sekali, data terpisah antar workspace, workspace pending & suspend tidak membalas / tidak kirim, secret order per workspace, aktivasi & pasang nomor oleh superadmin, hak CS vs owner, ganti password.
+`npm test` (Node 18+): 23 tes lulus (termasuk 7 tes dashboard: inbox & tab, ambil alih / balas manual / AI ON-OFF, saran AI, pemisahan data workspace, catatan ke AI, ringkasan/cases/closing/pelanggan, follow-up per produk), pakai database, VPS dan AI palsu: jalur CTWA (link gratis, link order, link karangan AI dibuang), order masuk (secret salah, paket tidak ada, nomor salah, kiriman dobel), chat saat QC, ACC kirim link paket yang benar, ACC dua kali, VPS mati lalu dikirim ulang cron, tolak; daftar / login / kunci akun / logout, setup superadmin sekali, data terpisah antar workspace, workspace pending & suspend tidak membalas / tidak kirim, secret order per workspace, aktivasi & pasang nomor oleh superadmin, hak CS vs owner, ganti password.
 
 `sql/migrasi-001-akun-workspace.sql` dites di PostgreSQL 16 lokal: dijalankan di atas `schema.sql` berisi data, data lama pindah ke workspace ADSY, aman dijalankan 2x, kode produk boleh sama di workspace berbeda.
 
@@ -168,6 +189,7 @@ Catatan:
 
 ## Yang belum ada (dibanding Botwa)
 
-- Halaman percakapan/inbox untuk CS ambil alih chat.
+- AI Insights dan Skema Promo.
+- Upload / kirim gambar dan file dari Percakapan, edit / hapus pesan WA yang sudah terkirim.
 - Jeda gabung pesan beruntun (debounce) dan transkrip voice note.
 - Rekap harian ke grup (yang ada: notif per order masuk dan per ACC).

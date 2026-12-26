@@ -28,7 +28,9 @@ function secretOK(s) {
   return crypto.timingSafeEqual(crypto.createHash('sha256').update(a).digest(), crypto.createHash('sha256').update(b).digest());
 }
 
-function tahapFU(state) {
+function tahapFU(state, conv = {}) {
+  // CS sudah ambil alih / AI dimatikan / percakapan ditutup → tidak di-FU otomatis
+  if (conv.status === 'eskalasi' || conv.status === 'selesai' || conv.ai_aktif === false) return null;
   if (state.is_cancelled || state.awaiting_qc || state.order_terakhir_at) return null;
   if (state.gratis_terkirim_at) return 'gratis_belum_beli';
   return 'dingin';
@@ -48,7 +50,7 @@ function pesanFU(tahap, ke, product, nama) {
     : `${sapa}, kalau berminat tinggal balas chat ini ya, nanti aku kirimkan ebook gratisnya dulu 🙏`;
 }
 
-module.exports = async (req, res) => {
+const handler = async (req, res) => {
   if (!secretOK(req.query?.secret || req.headers['x-cron-secret'])) return res.status(401).json({ error: 'Unauthorized' });
   const mulai = Date.now();
   const hasil = { kirim_ulang: [], fu: [] };
@@ -71,7 +73,7 @@ module.exports = async (req, res) => {
     // ── 2. Follow up ─────────────────────────────────────────────
     const sejak = new Date(Date.now() - MAKS_HARI * 86400000).toISOString();
     const convs = await sbGet('conversations',
-      `?status=in.(baru,aktif)&last_msg_at=gte.${sejak}&order=last_msg_at.asc&limit=200&select=id,workspace_id,product_id,customer_id,state,last_msg_at,sumber`);
+      `?status=in.(baru,aktif)&last_msg_at=gte.${sejak}&order=last_msg_at.asc&limit=200&select=id,workspace_id,product_id,customer_id,state,last_msg_at,sumber,status,ai_aktif`);
     const hariIni = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); // tanggal WIB
     let terkirim = 0;
     const cacheProduk = {};
@@ -79,7 +81,7 @@ module.exports = async (req, res) => {
     for (const c of convs) {
       if (terkirim >= MAKS_FU_PER_JALAN || Date.now() - mulai > 45000) break;
       const s = c.state || {};
-      const tahap = tahapFU(s);
+      const tahap = tahapFU(s, c);
       if (!tahap) continue;
       if (!(await aktif(c.workspace_id))) continue;
 
@@ -91,7 +93,7 @@ module.exports = async (req, res) => {
       if (log.some(l => l.hari === hariIni) || log.length >= MAKS_HARI) continue;
 
       const product = cacheProduk[c.product_id] || (cacheProduk[c.product_id] = (await sbGet('products', `?id=eq.${c.product_id}&aktif=eq.true&limit=1`))[0]);
-      if (!product?.wa_session_id || product.workspace_id !== c.workspace_id) continue;
+      if (!product?.wa_session_id || product.workspace_id !== c.workspace_id || product.followup_aktif === false) continue;
       const [cust] = await sbGet('customers', `?id=eq.${c.customer_id}&limit=1`);
       if (!cust) continue;
 
@@ -119,3 +121,8 @@ module.exports = async (req, res) => {
     return res.status(500).json({ error: e.message, ...hasil });
   }
 };
+
+module.exports = handler;
+module.exports.tahapFU = tahapFU;
+module.exports.JEDA = JEDA;
+module.exports.MAKS_HARI = MAKS_HARI;

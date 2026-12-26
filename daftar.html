@@ -37,7 +37,7 @@
 {
   const $ = id => document.getElementById(id);
   const err = t => { $('err').textContent = t; $('err').style.display = 'block'; };
-  const lanjut = (() => { const l = new URLSearchParams(location.search).get('lanjut') || ''; return /^[a-z-]+\.html$/.test(l) ? l : 'produk.html'; })();
+  const lanjut = (() => { const l = new URLSearchParams(location.search).get('lanjut') || ''; return /^[a-z-]+\.html$/.test(l) ? l : 'ringkasan.html'; })();
   fetch('/api/akun?aksi=me', { credentials: 'same-origin' }).then(r => r.json()).then(d => { if (d.login) location.replace(lanjut); }).catch(() => {});
   $('form').onsubmit = async e => {
     e.preventDefault();
@@ -52,7 +52,7 @@
       const res = await fetch('/api/akun', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || 'Gagal, coba lagi');
-      location.replace('produk.html');
+      location.replace('ringkasan.html');
     } catch (x) { err(x.message); $('kirim').disabled = false; }
   };
 }

@@ -48,9 +48,20 @@ async function updateState(convId, patch, extra = {}) {
   return state;
 }
 
-async function simpanPesan(convId, role, isi, wamid = null) {
-  return sbPost('conv_messages', { conversation_id: convId, role, isi, wamid }, 'return=minimal')
-    .catch(e => console.error('[simpanPesan]', e.message));
+/* Preview pesan terakhir di percakapan (dipakai inbox dashboard) */
+async function tandaiPesanTerakhir(convId, role, isi) {
+  await sbPatch('conversations', `?id=eq.${convId}`, {
+    last_preview: String(isi || '').slice(0, 200), last_role: role, last_msg_at: new Date().toISOString(),
+  }).catch(e => console.error('[tandaiPesanTerakhir]', e.message));
+}
+
+async function simpanPesan(convId, role, isi, wamid = null, userId = null) {
+  const row = { conversation_id: convId, role, isi, wamid };
+  if (userId) row.user_id = userId;
+  const r = await sbPost('conv_messages', row, 'return=representation')
+    .catch(e => { console.error('[simpanPesan]', e.message); return []; });
+  await tandaiPesanTerakhir(convId, role, isi);
+  return r;
 }
 
 /* Riwayat untuk AI: 20 pesan terakhir, peran customer → user, lainnya → assistant (digabung kalau berurutan) */
@@ -70,4 +81,4 @@ async function riwayatAI(convId, limit = 20) {
   return msgs;
 }
 
-module.exports = { cariAtauBuatCustomer, cariAtauBuatPercakapan, updateState, simpanPesan, riwayatAI };
+module.exports = { cariAtauBuatCustomer, cariAtauBuatPercakapan, updateState, simpanPesan, tandaiPesanTerakhir, riwayatAI };

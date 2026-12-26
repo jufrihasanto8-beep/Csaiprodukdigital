@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="img/logo-adsy.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Follow-up · Botwa Digital</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/botwa-ui.css">
+<link rel="stylesheet" href="css/dash.css">
+<link rel="stylesheet" href="css/botwa-digital.css">
+</head>
+<body>
+<script>if(localStorage.getItem('cs_theme')==='light')document.body.classList.add('light');</script>
+<div id="toast" role="status"></div>
+<div class="app-layout">
+<div id="sidebar"></div>
+<div class="main-content">
+  <div class="ph">
+    <div class="ph-left"><h1>🔔 Follow-up Engine</h1><p>Follow up otomatis untuk lead yang diam</p></div>
+    <div class="ph-right"><button class="icon-btn2" type="button" id="refresh">↻ Refresh</button><button class="icon-btn2" type="button" id="theme-btn" onclick="toggleTheme()" title="Ganti tema">🌙</button></div>
+  </div>
+  <div id="banner-slot"></div>
+  <div class="stat-row">
+    <div class="sc blue"><div class="sc-icon blue">📨</div><div class="sc-body"><div class="sc-label">FU Terkirim</div><div class="sc-num" id="st-kirim">0</div><div class="sc-sub" id="st-kirim-sub">7 hari terakhir</div></div></div><div class="sc green"><div class="sc-icon green">💬</div><div class="sc-body"><div class="sc-label">Dibalas</div><div class="sc-num" id="st-balas">0</div><div class="sc-sub" id="st-balas-sub">customer balas setelah FU</div></div></div><div class="sc yellow"><div class="sc-icon yellow">⏳</div><div class="sc-body"><div class="sc-label">Antrian</div><div class="sc-num" id="st-antri">0</div><div class="sc-sub" id="st-antri-sub">calon FU</div></div></div><div class="sc purple"><div class="sc-icon purple">🚀</div><div class="sc-body"><div class="sc-label">Siap Dikirim</div><div class="sc-num" id="st-siap">0</div><div class="sc-sub" id="st-siap-sub">di jalan cron berikutnya</div></div></div>
+  </div>
+  <div class="tc">
+    <div class="tc-hdr"><div class="tc-hdr-left"><div class="tc-hdr-icon">⚙️</div><div><div class="tc-hdr-title">Follow-up otomatis per produk</div><div class="tc-hdr-sub">Cron tiap 10 menit, maks 1x sehari, maks 3 hari. Chat yang diambil alih CS, AI OFF, selesai, sedang dicek, sudah beli atau batal tidak di-FU.</div></div></div></div>
+    <div class="pill-row" id="produk"></div>
+  </div>
+  <div class="grid2">
+    <div class="tc">
+      <div class="tc-hdr"><div class="tc-hdr-left"><div class="tc-hdr-icon">⏳</div><div><div class="tc-hdr-title">Antrian follow-up</div><div class="tc-hdr-sub">Pesan terakhir dari bot dan customer belum balas</div></div></div></div>
+      <div class="tc-wrap"><table><thead><tr><th>Pelanggan</th><th>Tahap</th><th>FU ke</th><th>Status</th></tr></thead><tbody id="tb-antri"></tbody></table></div>
+    </div>
+    <div class="tc">
+      <div class="tc-hdr"><div class="tc-hdr-left"><div class="tc-hdr-icon">📜</div><div><div class="tc-hdr-title">Riwayat FU (7 hari)</div></div></div></div>
+      <div class="tc-wrap"><table><thead><tr><th>Pelanggan</th><th>Tahap</th><th>Hasil</th></tr></thead><tbody id="tb-riwayat"></tbody></table></div>
+    </div>
+  </div>
+</div>
+</div>
+<script src="js/theme.js"></script>
+<script src="js/admin.js"></script>
+<script>
+{
+  nav('followup.html');
+  const $ = id => document.getElementById(id);
+  const telp = n => { const s = String(n || ''); return s.startsWith('62') ? '0' + s.slice(2) : s || '—'; };
+  const custCell = (nama, wa, sub) => `<div class="cust-cell"><div class="c-av" style="background:${warnaAvatar(nama || wa)}">${esc(inisial(nama || wa))}</div><div><div class="c-name">${esc(nama || telp(wa))}</div><div class="c-role">${esc(sub || telp(wa))}</div></div></div>`;
+  const TAHAP = { gratis_belum_beli: 'Sudah dapat gratis, belum beli', dingin: 'Belum dapat gratis' };
+  async function muat() {
+    const d = await api('/api/dashboard?aksi=followup&' + qsDasar());
+    const r = d.ringkasan;
+    $('st-kirim').textContent = r.terkirim_7hari; $('st-balas').textContent = r.dibalas; $('st-antri').textContent = r.antrian; $('st-siap').textContent = r.siap;
+    $('produk').innerHTML = d.produk.length ? d.produk.map(p => `<label class="pr"><span class="switch"><input type="checkbox" data-pid="${esc(p.id)}" ${p.followup_aktif ? 'checked' : ''} ${isOwner() ? '' : 'disabled'}><span></span></span>${esc(p.nama)}</label>`).join('')
+      : '<span class="muted-cell">Belum ada produk.</span>';
+    $('tb-antri').innerHTML = d.antrian.length ? d.antrian.map(a => `<tr><td>${custCell(a.customer?.nama, a.customer?.wa_number, a.produk)}</td><td class="muted-cell">${esc(TAHAP[a.tahap] || a.tahap)}</td><td>${a.fu_ke}</td>
+      <td><span class="bdg ${a.siap ? 'bdg-aktif' : 'bdg-lain'}">${a.siap ? 'Siap' : 'Tunggu jeda 2 jam'}</span></td></tr>`).join('')
+      : '<tr><td colspan="4" class="empty-cell"><p>Antrian kosong.</p></td></tr>';
+    $('tb-riwayat').innerHTML = d.riwayat.length ? d.riwayat.map(x => `<tr><td>${custCell(x.customer?.nama, x.customer?.wa_number, tgl(x.created_at))}</td><td class="muted-cell">${esc(TAHAP[x.tahap] || x.tahap)}</td>
+      <td><span class="bdg ${x.dibalas ? 'bdg-aktif' : 'bdg-lain'}">${x.dibalas ? 'Dibalas' : 'Belum balas'}</span></td></tr>`).join('')
+      : '<tr><td colspan="3" class="empty-cell"><p>Belum ada FU terkirim 7 hari terakhir.</p></td></tr>';
+  }
+  $('produk').addEventListener('change', async e => {
+    const c = e.target.closest('[data-pid]'); if (!c) return;
+    try { await api('/api/dashboard', { method: 'POST', body: { action: 'followup-produk', product_id: c.dataset.pid, aktif: c.checked } }); toast(c.checked ? 'Follow-up dinyalakan' : 'Follow-up dimatikan'); }
+    catch (x) { c.checked = !c.checked; toast(x.message, true); }
+  });
+  $('refresh').onclick = () => muat().catch(e => toast(e.message, true));
+  window.addEventListener('produkGanti', () => muat().catch(e => toast(e.message, true)));
+  mulai(muat);
+}
+</script>
+</body>
+</html>

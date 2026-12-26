@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="img/logo-adsy.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pelanggan · Botwa Digital</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/botwa-ui.css">
+<link rel="stylesheet" href="css/dash.css">
+<link rel="stylesheet" href="css/botwa-digital.css">
+</head>
+<body>
+<script>if(localStorage.getItem('cs_theme')==='light')document.body.classList.add('light');</script>
+<div id="toast" role="status"></div>
+<div class="app-layout">
+<div id="sidebar"></div>
+<div class="main-content">
+  <div class="ph">
+    <div class="ph-left"><h1>👥 Pelanggan</h1><p>Semua kontak yang pernah chat atau order, plus catatan tim</p></div>
+    <div class="ph-right"><button class="icon-btn2" type="button" id="refresh">↻ Refresh</button><button class="icon-btn2" type="button" id="theme-btn" onclick="toggleTheme()" title="Ganti tema">🌙</button></div>
+  </div>
+  <div id="banner-slot"></div>
+  <div class="stat-row">
+    <div class="sc blue"><div class="sc-icon blue">👥</div><div class="sc-body"><div class="sc-label">Total Pelanggan</div><div class="sc-num" id="st-total">0</div><div class="sc-sub" id="st-total-sub">semua kontak</div></div></div><div class="sc green"><div class="sc-icon green">🛒</div><div class="sc-body"><div class="sc-label">Pembeli</div><div class="sc-num" id="st-beli">0</div><div class="sc-sub" id="st-beli-sub">pernah order ACC</div></div></div><div class="sc yellow"><div class="sc-icon yellow">🌱</div><div class="sc-body"><div class="sc-label">Lead</div><div class="sc-num" id="st-lead">0</div><div class="sc-sub" id="st-lead-sub">belum beli</div></div></div><div class="sc purple"><div class="sc-icon purple">🔁</div><div class="sc-body"><div class="sc-label">Repeat Order</div><div class="sc-num" id="st-repeat">0</div><div class="sc-sub" id="st-repeat-sub">beli lebih dari 1x</div></div></div>
+  </div>
+  <div class="tc">
+    <div class="tc-hdr"><div class="tc-hdr-left"><div class="tc-hdr-icon">👥</div><div><div class="tc-hdr-title">Daftar pelanggan</div><div class="tc-hdr-sub" id="sub">—</div></div></div></div>
+    <div class="tc-toolbar">
+      <div class="tabs2" id="tabs">
+        <button class="tab2 active" type="button" data-s="">Semua</button>
+        <button class="tab2" type="button" data-s="pembeli">Pembeli</button>
+        <button class="tab2" type="button" data-s="lead">Lead</button>
+      </div>
+      <div class="search2"><span style="color:var(--text-2);font-size:13px">🔍</span><input type="text" id="cari" placeholder="Cari nama atau nomor..." aria-label="Cari pelanggan"></div>
+    </div>
+    <div class="tc-wrap"><table><thead><tr><th>Pelanggan</th><th>Status</th><th>Order</th><th>Chat terakhir</th><th>Catatan (ikut dibaca AI)</th><th>Aksi</th></tr></thead><tbody id="tb"></tbody></table></div>
+  </div>
+</div>
+</div>
+<script src="js/theme.js"></script>
+<script src="js/admin.js"></script>
+<script>
+{
+  nav('pelanggan.html');
+  const $ = id => document.getElementById(id);
+  const telp = n => { const s = String(n || ''); return s.startsWith('62') ? '0' + s.slice(2) : s || '—'; };
+  const custCell = (nama, wa, sub) => `<div class="cust-cell"><div class="c-av" style="background:${warnaAvatar(nama || wa)}">${esc(inisial(nama || wa))}</div><div><div class="c-name">${esc(nama || telp(wa))}</div><div class="c-role">${esc(sub || telp(wa))}</div></div></div>`;
+  let st = '', cariT;
+  async function muat() {
+    const d = await api('/api/dashboard?aksi=pelanggan&' + qsDasar({ cari: $('cari').value.trim(), status: st }));
+    const r = d.ringkasan;
+    $('st-total').textContent = r.total; $('st-beli').textContent = r.pembeli; $('st-lead').textContent = r.lead; $('st-repeat').textContent = r.repeat;
+    $('sub').textContent = `${d.items.length} pelanggan ditampilkan`;
+    $('tb').innerHTML = d.items.length ? d.items.map(c => `<tr data-id="${esc(c.id)}">
+      <td>${custCell(c.nama, c.wa_number, telp(c.wa_number))}</td>
+      <td><span class="bdg ${c.status === 'pembeli' ? 'bdg-aktif' : 'bdg-lain'}">${c.status === 'pembeli' ? 'Pembeli' : 'Lead'}</span></td>
+      <td class="muted-cell">${c.total_order || 0}x${c.last_order_at ? '<br>' + esc(tgl(c.last_order_at)) : ''}</td>
+      <td class="muted-cell">${esc(tgl(c.last_msg_at))}<br>${c.jumlah_chat} percakapan</td>
+      <td><input class="note-input" data-note value="${esc(c.catatan)}" maxlength="1000" placeholder="Tambah catatan..." aria-label="Catatan ${esc(c.nama || c.wa_number)}"></td>
+      <td><div class="aksi-cell">${c.conv_id ? `<a class="btn-buka" href="percakapan.html?id=${encodeURIComponent(c.conv_id)}">Buka chat</a>` : ''}<button class="btn-arrow" type="button" data-simpan title="Simpan catatan" aria-label="Simpan catatan">💾</button></div></td></tr>`).join('')
+      : '<tr><td colspan="6" class="empty-cell"><div class="e-icon">👥</div><p>Belum ada pelanggan.</p></td></tr>';
+  }
+  $('tb').addEventListener('click', async e => {
+    const b = e.target.closest('[data-simpan]'); if (!b) return;
+    const tr = b.closest('tr');
+    try { await api('/api/dashboard', { method: 'POST', body: { action: 'pelanggan-simpan', customer_id: tr.dataset.id, catatan: tr.querySelector('[data-note]').value } }); toast('Catatan tersimpan'); }
+    catch (x) { toast(x.message, true); }
+  });
+  $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; st = b.dataset.s; document.querySelectorAll('.tab2').forEach(x => x.classList.toggle('active', x === b)); muat().catch(x => toast(x.message, true)); });
+  $('cari').oninput = () => { clearTimeout(cariT); cariT = setTimeout(() => muat().catch(x => toast(x.message, true)), 300); };
+  $('refresh').onclick = () => muat().catch(e => toast(e.message, true));
+  window.addEventListener('produkGanti', () => muat().catch(e => toast(e.message, true)));
+  mulai(muat);
+}
+</script>
+</body>
+</html>

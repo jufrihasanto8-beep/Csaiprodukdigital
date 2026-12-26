@@ -5,12 +5,12 @@ Object.assign(process.env, { SUPABASE_URL: 'https://sb.test', SUPABASE_SERVICE_K
 const { WS_ADSY } = require('../api/_lib/auth');
 
 const DEFAULT = {
-  conversations: { sumber: 'inbound', status: 'baru', state: {} },
+  conversations: { sumber: 'inbound', status: 'baru', state: {}, ai_aktif: true },
   orders: { jenis: 'berbayar', qc_status: 'pending', status_kirim: 'belum', kirim_coba: 0, total: 0 },
   customers: { total_order: 0 },
   workspaces: { status: 'pending' },
   users: { is_superadmin: false, gagal_login: 0 },
-  products: { aktif: true, paket: [] },
+  products: { aktif: true, paket: [], followup_aktif: true },
 };
 // unik: string = 1 kolom, array = gabungan kolom (sama dengan index di migrasi)
 const UNIK = {
@@ -20,7 +20,7 @@ const UNIK = {
 };
 
 const P1 = 'aaaaaaaa-0000-4000-8000-000000000011';
-const PRODUK_ADSY = () => ({ id: P1, workspace_id: WS_ADSY, nama: 'Resep Jualan', aktif: true, wa_session_id: 'sess1', kode_orderadsy: 'RSJ',
+const PRODUK_ADSY = () => ({ id: P1, workspace_id: WS_ADSY, nama: 'Resep Jualan', aktif: true, followup_aktif: true, wa_session_id: 'sess1', kode_orderadsy: 'RSJ',
   link_order: 'https://orderadsy.vercel.app/rsj', gratis_otomatis_ctwa: true,
   ebook_gratis: { judul: 'Sambal', link: 'https://drive.google.com/gratis' }, pesan_gratis: 'Gratis {judul}\n{link}',
   pesan_pengantar: 'Halo {nama}, ini {paket}: {link}',
@@ -38,13 +38,14 @@ function dbPalsu() {
   const kirim = [], aiPrompt = [];
   const ambil = (row, k) => k.includes('->>') ? row[k.split('->>')[0]]?.[k.split('->>')[1]] : row[k];
   const cocok = (row, qs) => qs.every(([k, v]) => {
-    if (['select', 'order', 'limit'].includes(k)) return true;
+    if (['select', 'order', 'limit', 'offset'].includes(k)) return true;
     const i = v.indexOf('.'); const op = v.slice(0, i), val = decodeURIComponent(v.slice(i + 1)); const x = ambil(row, k);
     if (op === 'eq') return String(x) === val;
     if (op === 'neq') return String(x) !== val;
     if (op === 'in') return val.replace(/[()]/g, '').split(',').includes(String(x));
     if (op === 'lt') return x != null && String(x) < val;
     if (op === 'gte') return x != null && String(x) >= val;
+    if (op === 'lte') return x != null && String(x) <= val;
     throw new Error(`operator ${op} belum didukung db palsu`);
   });
   const nilaiUnik = (r, k) => Array.isArray(k) ? (k.every(c => r[c] != null) ? k.map(c => r[c]).join('|') : null) : (r[k] ?? null);
@@ -76,6 +77,7 @@ function dbPalsu() {
     if (opt.method === 'DELETE') { const m = rows.filter(r => cocok(r, qs)); db[tabel] = rows.filter(r => !m.includes(r)); return ok(''); }
     let m = rows.filter(r => cocok(r, qs));
     if ((qs.find(q => q[0] === 'order') || [])[1]?.includes('desc')) m = [...m].reverse();
+    const off = qs.find(q => q[0] === 'offset'); if (off) m = m.slice(+off[1]);
     const lim = qs.find(q => q[0] === 'limit'); if (lim) m = m.slice(0, +lim[1]);
     return ok(m);
   };

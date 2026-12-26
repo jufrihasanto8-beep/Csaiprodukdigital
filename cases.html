@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="img/logo-adsy.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cases · Botwa Digital</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/botwa-ui.css">
+<link rel="stylesheet" href="css/dash.css">
+<link rel="stylesheet" href="css/botwa-digital.css">
+</head>
+<body>
+<script>if(localStorage.getItem('cs_theme')==='light')document.body.classList.add('light');</script>
+<div id="toast" role="status"></div>
+<div class="app-layout">
+<div id="sidebar"></div>
+<div class="main-content">
+  <div class="ph">
+    <div class="ph-left"><h1>📋 Cases</h1><p>Semua yang butuh tangan manusia terkumpul rapi di sini</p></div>
+    <div class="ph-right"><button class="icon-btn2" type="button" id="refresh">↻ Refresh</button><button class="icon-btn2" type="button" id="theme-btn" onclick="toggleTheme()" title="Ganti tema">🌙</button></div>
+  </div>
+  <div id="banner-slot"></div>
+  <div class="stat-row">
+    <div class="sc blue"><div class="sc-icon blue">📋</div><div class="sc-body"><div class="sc-label">Total Case Aktif</div><div class="sc-num" id="st-total">0</div><div class="sc-sub" id="st-total-sub">butuh tangan manusia</div></div></div><div class="sc purple"><div class="sc-icon purple">⬆️</div><div class="sc-body"><div class="sc-label">Eskalasi</div><div class="sc-num" id="st-esc">0</div><div class="sc-sub" id="st-esc-sub">CS ambil alih</div></div></div><div class="sc yellow"><div class="sc-icon yellow">⏳</div><div class="sc-body"><div class="sc-label">Transfer Menunggu QC</div><div class="sc-num" id="st-qc">0</div><div class="sc-sub" id="st-qc-sub">cek di QC Transfer</div></div></div><div class="sc green"><div class="sc-icon green">📨</div><div class="sc-body"><div class="sc-label">Link Belum Terkirim</div><div class="sc-num" id="st-gagal">0</div><div class="sc-sub" id="st-gagal-sub">setelah ACC</div></div></div>
+  </div>
+  <div class="tc">
+    <div class="tc-hdr"><div class="tc-hdr-left"><div class="tc-hdr-icon">📋</div><div><div class="tc-hdr-title">Case perlu perhatian</div><div class="tc-hdr-sub" id="case-sub">Memuat data...</div></div></div><a class="btn-console" href="percakapan.html">Buka Console ↗</a></div>
+    <div class="tc-toolbar">
+      <div class="tabs2" id="tabs">
+        <button class="tab2 active" type="button" data-t="semua">Semua <span class="tcn" id="c-semua">0</span></button>
+        <button class="tab2" type="button" data-t="eskalasi">Eskalasi <span class="tcn" id="c-eskalasi">0</span></button>
+        <button class="tab2" type="button" data-t="qc">Menunggu QC <span class="tcn" id="c-qc">0</span></button>
+        <button class="tab2" type="button" data-t="gagal_kirim">Link gagal <span class="tcn" id="c-gagal_kirim">0</span></button>
+        <button class="tab2" type="button" data-t="ditolak">Ditolak <span class="tcn" id="c-ditolak">0</span></button>
+      </div>
+      <div class="search2"><span style="color:var(--text-2);font-size:13px">🔍</span><input type="text" id="cari" placeholder="Cari pelanggan atau nomor..." aria-label="Cari"></div>
+    </div>
+    <div class="tc-wrap"><table><thead><tr><th>Pelanggan</th><th>Case</th><th>Detail</th><th>Aktivitas Terakhir</th><th>Aksi</th></tr></thead><tbody id="tb"></tbody></table></div>
+  </div>
+</div>
+</div>
+<script src="js/theme.js"></script>
+<script src="js/admin.js"></script>
+<script>
+{
+  nav('cases.html');
+  const $ = id => document.getElementById(id);
+  const telp = n => { const s = String(n || ''); return s.startsWith('62') ? '0' + s.slice(2) : s || '—'; };
+  const custCell = (nama, wa, sub) => `<div class="cust-cell"><div class="c-av" style="background:${warnaAvatar(nama || wa)}">${esc(inisial(nama || wa))}</div><div><div class="c-name">${esc(nama || telp(wa))}</div><div class="c-role">${esc(sub || telp(wa))}</div></div></div>`;
+  let rows = [], t = 'semua';
+  const BDG = { eskalasi: 'bdg-eskal', qc: 'bdg-proses', gagal_kirim: 'bdg-eskal', ditolak: 'bdg-lain' };
+  function gambar() {
+    const q = $('cari').value.trim().toLowerCase();
+    const list = rows.filter(r => (t === 'semua' || r.jenis === t) && (!q || (r.customer?.nama || '').toLowerCase().includes(q) || (r.customer?.wa_number || '').includes(q.replace(/\D/g, '') || '#')));
+    $('tb').innerHTML = list.length ? list.map(r => {
+      const link = r.jenis === 'qc' ? 'qc.html' : r.jenis === 'gagal_kirim' ? 'pesanan.html' : (r.conv_id ? 'percakapan.html?id=' + encodeURIComponent(r.conv_id) : 'percakapan.html');
+      return `<tr><td>${custCell(r.customer?.nama, r.customer?.wa_number, r.produk)}</td>
+        <td><span class="bdg ${BDG[r.jenis] || 'bdg-lain'}">${esc(r.label)}</span>${r.menunggu_balasan ? '<div class="c-role" style="color:#f59e0b;margin-top:4px">Customer menunggu balasan</div>' : ''}</td>
+        <td class="muted-cell" style="max-width:280px">${esc(String(r.detail || '').slice(0, 120))}</td>
+        <td class="muted-cell">${esc(tgl(r.waktu))}</td>
+        <td><div class="aksi-cell"><a class="btn-buka" href="${link}">${r.jenis === 'qc' ? 'Cek QC' : r.jenis === 'gagal_kirim' ? 'Kirim ulang' : 'Buka chat'}</a>
+        ${r.conv_id && r.jenis !== 'eskalasi' ? `<a class="btn-arrow" href="percakapan.html?id=${encodeURIComponent(r.conv_id)}" title="Buka chat" aria-label="Buka chat">💬</a>` : ''}</div></td></tr>`;
+    }).join('') : '<tr><td colspan="5" class="empty-cell"><div class="e-icon">✅</div><p>Tidak ada case. Semua aman.</p></td></tr>';
+  }
+  async function muat() {
+    const d = await api('/api/dashboard?aksi=cases&' + qsDasar());
+    rows = d.items;
+    const r = d.ringkasan;
+    $('st-total').textContent = r.total; $('st-esc').textContent = r.eskalasi; $('st-qc').textContent = r.qc; $('st-gagal').textContent = r.gagal_kirim;
+    $('c-semua').textContent = r.total; for (const k of ['eskalasi', 'qc', 'gagal_kirim', 'ditolak']) $('c-' + k).textContent = r[k];
+    $('case-sub').textContent = `${r.total} case · ${r.ditolak} transfer ditolak 7 hari terakhir`;
+    gambar();
+  }
+  $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; t = b.dataset.t; document.querySelectorAll('.tab2').forEach(x => x.classList.toggle('active', x === b)); gambar(); });
+  $('cari').oninput = gambar;
+  $('refresh').onclick = () => muat().catch(e => toast(e.message, true));
+  window.addEventListener('produkGanti', () => muat().catch(e => toast(e.message, true)));
+  mulai(muat);
+}
+</script>
+</body>
+</html>
