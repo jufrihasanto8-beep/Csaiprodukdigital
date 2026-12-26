@@ -110,6 +110,8 @@ test('data dashboard terpisah per workspace; CS bisa pakai, tapi tidak bisa ubah
   const conv = db.conversations[0];
   const lain = await panggil(akun, { body: { action: 'daftar', nama_bisnis: 'Lain', nama: 'X', email: 'x@lain.test', password: 'password-x' } });
   const L = lain.cookie;
+  assert.strictEqual((await get({ aksi: 'inbox' }, L)).code, 403, 'pending terkunci');
+  db.workspaces.find(w => w.id === lain.workspace.id).status = 'aktif';
   assert.strictEqual((await get({ aksi: 'inbox' }, L)).items.length, 0);
   assert.strictEqual((await get({ aksi: 'chat', id: conv.id }, L)).code, 404);
   assert.strictEqual((await post({ action: 'kirim', conv_id: conv.id, teks: 'hai' }, L)).code, 404);
