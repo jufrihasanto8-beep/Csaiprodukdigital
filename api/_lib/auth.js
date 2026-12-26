@@ -118,7 +118,8 @@ function profil(s) {
 }
 
 /**
- * Wajib login + punya workspace. opsi.role = 'owner' → hanya owner.
+ * Wajib login + punya workspace yang AKTIF. opsi.role = 'owner' → hanya owner.
+ * opsi.bolehBelumAktif = true → workspace pending/suspend tetap boleh (mis. ganti password).
  * Mengembalikan konteks, atau null setelah mengirim 401/403.
  */
 async function wajibLogin(req, res, opsi = {}) {
@@ -127,6 +128,14 @@ async function wajibLogin(req, res, opsi = {}) {
   catch (e) { res.status(500).json({ error: e.message }); return null; }
   if (!s) { res.status(401).json({ error: 'Silakan login dulu', kode: 'belum_login' }); return null; }
   if (!s.workspace) { res.status(403).json({ error: 'Akun ini belum punya workspace' }); return null; }
+  // Workspace pending / suspend dikunci total sampai di-ACC superadmin (superadmin sendiri tidak terkunci)
+  if (!opsi.bolehBelumAktif && !wsAktif(s.workspace) && !s.user.is_superadmin) {
+    res.status(403).json({
+      error: s.workspace.status === 'suspend' ? 'Workspace ini dinonaktifkan admin.' : 'Akun kamu menunggu persetujuan admin.',
+      kode: 'workspace_tidak_aktif', status: s.workspace.status,
+    });
+    return null;
+  }
   if (opsi.role === 'owner' && s.role !== 'owner') { res.status(403).json({ error: 'Hanya pemilik workspace yang bisa melakukan ini' }); return null; }
   return s;
 }

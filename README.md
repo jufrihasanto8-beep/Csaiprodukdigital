@@ -22,8 +22,8 @@ Setiap pembeli daftar sendiri di `/daftar.html` dan dapat **workspace** sendiri.
 | **Owner** (yang daftar) | Atur produk, bikin secret order, tambah / hapus CS, QC, pesanan |
 | **CS** (ditambah owner) | Lihat produk, QC transfer, pesanan |
 
-- Workspace baru berstatus **pending**: owner sudah bisa isi produk, tapi bot belum membalas chat, order masuk ditolak, dan ACC / kirim WA tidak jalan sampai superadmin mengaktifkan.
-- **Suspend** menghentikan bot, order masuk, ACC dan follow up workspace itu.
+- Workspace baru berstatus **pending** dan **terkunci**: setelah daftar / login, owner hanya melihat halaman "Menunggu persetujuan admin" (plus logout). Semua API workspace menjawab 403, bot tidak membalas chat, dan order masuk ditolak sampai superadmin mengaktifkan.
+- **Suspend** menghentikan bot, order masuk, ACC dan follow up workspace itu, dan dashboard-nya terkunci dengan halaman "Workspace dinonaktifkan".
 - **Nomor WA** (WA session id) hanya bisa dipasang superadmin, karena session dibuat di VPS milik platform. Kalau owner bisa mengisi sendiri, dia bisa "mengambil" nomor orang lain.
 - Data lama ADSY masuk ke workspace bawaan **ADSY** (status aktif) lewat migrasi, jadi alur ADSY tetap jalan.
 - Login pakai email + password (di-hash scrypt). Sesi disimpan di cookie HttpOnly 30 hari. Salah password 5x berturut-turut = akun dikunci 15 menit.
@@ -168,7 +168,7 @@ Catatan:
 
 ## Sudah dites
 
-`npm test` (Node 18+): 23 tes lulus (termasuk 7 tes dashboard: inbox & tab, ambil alih / balas manual / AI ON-OFF, saran AI, pemisahan data workspace, catatan ke AI, ringkasan/cases/closing/pelanggan, follow-up per produk), pakai database, VPS dan AI palsu: jalur CTWA (link gratis, link order, link karangan AI dibuang), order masuk (secret salah, paket tidak ada, nomor salah, kiriman dobel), chat saat QC, ACC kirim link paket yang benar, ACC dua kali, VPS mati lalu dikirim ulang cron, tolak; daftar / login / kunci akun / logout, setup superadmin sekali, data terpisah antar workspace, workspace pending & suspend tidak membalas / tidak kirim, secret order per workspace, aktivasi & pasang nomor oleh superadmin, hak CS vs owner, ganti password.
+`npm test` (Node 18+): 24 tes lulus (termasuk 7 tes dashboard: inbox & tab, ambil alih / balas manual / AI ON-OFF, saran AI, pemisahan data workspace, catatan ke AI, ringkasan/cases/closing/pelanggan, follow-up per produk), pakai database, VPS dan AI palsu: jalur CTWA (link gratis, link order, link karangan AI dibuang), order masuk (secret salah, paket tidak ada, nomor salah, kiriman dobel), chat saat QC, ACC kirim link paket yang benar, ACC dua kali, VPS mati lalu dikirim ulang cron, tolak; daftar / login / kunci akun / logout, setup superadmin sekali, data terpisah antar workspace, workspace pending & suspend tidak membalas / tidak kirim, secret order per workspace, aktivasi & pasang nomor oleh superadmin, hak CS vs owner, ganti password.
 
 `sql/migrasi-001-akun-workspace.sql` dites di PostgreSQL 16 lokal: dijalankan di atas `schema.sql` berisi data, data lama pindah ke workspace ADSY, aman dijalankan 2x, kode produk boleh sama di workspace berbeda.
 

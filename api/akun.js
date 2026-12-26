@@ -2,7 +2,8 @@
  * Akun & workspace.
  *  GET  ?aksi=me                                     → profil login (atau {login:false})
  *  GET  ?aksi=tim                                    → anggota workspace (owner)
- *  POST {action:'daftar', nama_bisnis, nama, email, password}   → workspace baru (status pending) + akun owner
+ *  POST {action:'daftar', nama_bisnis, nama, email, password}   → workspace baru (status pending) + akun owner.
+ *       Selama pending, dashboard terkunci (hanya halaman "menunggu persetujuan"), semua API workspace 403.
  *  POST {action:'login', email, password}
  *  POST {action:'logout'}
  *  POST {action:'setup', admin_password, nama, email, password} → akun superadmin pertama (pakai env ADMIN_PASSWORD, sekali saja)
@@ -122,7 +123,7 @@ module.exports = async (req, res) => {
 
     // ── Butuh login ─────────────────────────────────────────────
     if (b.action === 'ganti-password') {
-      const s = await A.wajibLogin(req, res); if (!s) return;
+      const s = await A.wajibLogin(req, res, { bolehBelumAktif: true }); if (!s) return;
       if (!A.cekPassword(b.lama, s.user.password_hash)) return res.status(400).json({ error: 'Password lama salah' });
       const pw = A.passwordSalah(b.baru); if (pw) return res.status(400).json({ error: pw });
       await sbPatch('users', `?id=eq.${s.user.id}`, { password_hash: A.hashPassword(b.baru) });

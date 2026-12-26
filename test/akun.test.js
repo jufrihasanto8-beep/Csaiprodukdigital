@@ -83,7 +83,9 @@ test('data terpisah per workspace: produk, QC dan pesanan workspace lain tidak t
   await post(orderMasuk, { order_id: 'OA-1', kode_produk: 'RSJ', paket: 'A', nama: 'Rina', wa: '081211112222', total: 99000 }, null, { headers: { 'x-orderadsy-secret': 'rahasia-order' } });
   assert.strictEqual(db.orders[0].workspace_id, WS_ADSY);
 
-  const bunda = (await daftar()).cookie;
+  const daftarB = await daftar();
+  const bunda = daftarB.cookie;
+  await post(superadmin, { action: 'status', workspace_id: daftarB.workspace.id, status: 'aktif' }, adsy);
   assert.deepStrictEqual(await get(products, {}, bunda).then(r => Object.keys(r).filter(k => /^\d+$/.test(k)).length), 0, 'produk ADSY tidak terlihat');
   const qcB = await get(qc, { status: 'all' }, bunda);
   assert.strictEqual(Object.keys(qcB).filter(k => /^\d+$/.test(k)).length, 0, 'order ADSY tidak terlihat di QC');
@@ -108,12 +110,38 @@ test('data terpisah per workspace: produk, QC dan pesanan workspace lain tidak t
   const list = Object.keys(pa).filter(k => /^\d+$/.test(k)).map(k => pa[k]);
   assert.deepStrictEqual(list.map(p => p.nama), ['Resep Jualan']);
 
-  // ACC order ADSY dari workspace lain → ditolak (workspace Bunda belum aktif → 403, dan setelah aktif → 409 tidak ada)
-  assert.strictEqual((await post(qc, { action: 'approve', id: db.orders[0].id }, bunda)).code, 403);
-  db.workspaces.find(w => w.id === pb.workspace_id).status = 'aktif';
+  // ACC order ADSY dari workspace lain → 409 (order tidak ada di workspace ini)
   assert.strictEqual((await post(qc, { action: 'approve', id: db.orders[0].id }, bunda)).code, 409);
   assert.strictEqual(db.orders[0].qc_status, 'pending');
   assert.strictEqual((await post(orders, { action: 'kirim-ulang', id: db.orders[0].id }, bunda)).code, 404);
+});
+
+test('workspace pending dikunci: cuma bisa me / logout / ganti password, semua API workspace 403 sampai di-ACC', async () => {
+  dbPalsu();
+  const adsy = await setupAdsy();
+  const b = await daftar();
+  const me = await get(akun, { aksi: 'me' }, b.cookie);
+  assert.strictEqual(me.login, true);
+  assert.strictEqual(me.workspace.status, 'pending');
+  const dashboard = require('../api/dashboard');
+  const cek = [
+    get(products, {}, b.cookie), post(products, { action: 'simpan', product: { nama: 'X' } }, b.cookie),
+    get(qc, { status: 'all' }, b.cookie), get(orders, {}, b.cookie),
+    get(dashboard, { aksi: 'inbox' }, b.cookie), get(dashboard, { aksi: 'stats' }, b.cookie),
+    get(akun, { aksi: 'tim' }, b.cookie), post(akun, { action: 'secret-order' }, b.cookie),
+    post(akun, { action: 'tim-tambah', nama: 'X', email: 'x@x.test', password: 'password-x' }, b.cookie),
+  ];
+  for (const r of await Promise.all(cek)) {
+    assert.strictEqual(r.code, 403, JSON.stringify(r));
+    assert.strictEqual(r.kode, 'workspace_tidak_aktif');
+    assert.strictEqual(r.status, 'pending');
+  }
+  assert.strictEqual((await post(akun, { action: 'ganti-password', lama: 'password-bunda', baru: 'password-baru-1' }, b.cookie)).ok, true, 'ganti password tetap boleh');
+  // superadmin tidak terkunci; setelah di-ACC owner bisa masuk
+  assert.ok(Array.isArray(Object.values(await get(superadmin, {}, adsy))));
+  await post(superadmin, { action: 'status', workspace_id: b.workspace.id, status: 'aktif' }, adsy);
+  assert.strictEqual((await get(products, {}, b.cookie)).code, 200);
+  assert.strictEqual((await post(akun, { action: 'logout' }, b.cookie)).ok, true);
 });
 
 test('workspace pending: bot diam; superadmin aktifkan + pasang nomor → bot jalan; suspend → diam lagi', async () => {
@@ -121,10 +149,14 @@ test('workspace pending: bot diam; superadmin aktifkan + pasang nomor → bot ja
   const adsy = await setupAdsy();
   const bunda = await daftar();
   const wsB = bunda.workspace.id;
+  // selama pending owner terkunci; superadmin aktifkan dulu supaya owner bisa isi produk
+  assert.strictEqual((await post(superadmin, { action: 'status', workspace_id: wsB, status: 'aktif' }, adsy)).ok, true);
 
   const simpan = await post(products, { action: 'simpan', product: { nama: 'Resep Kue', kode_orderadsy: 'KUE', link_order: 'https://order.test/kue',
     paket: [{ kode: 'A', nama: 'Paket Kue', harga: 50000, link: 'https://drive.google.com/kue' }] } }, bunda.cookie);
   const pid = simpan.product.id;
+  const sec = await post(akun, { action: 'secret-order' }, bunda.cookie);
+  assert.match(sec.secret, /^bdo_/);
 
   // bukan superadmin tidak bisa buka API superadmin
   assert.strictEqual((await get(superadmin, {}, bunda.cookie)).code, 403);
@@ -135,15 +167,13 @@ test('workspace pending: bot diam; superadmin aktifkan + pasang nomor → bot ja
   assert.strictEqual(s.ok, true, JSON.stringify(s));
   assert.strictEqual((await post(superadmin, { action: 'set-session', product_id: pid, wa_session_id: 'sess1' }, adsy)).code, 409, 'session ADSY tidak bisa dipakai 2x');
 
+  // dikembalikan ke pending → bot diam, order masuk ditolak
+  await post(superadmin, { action: 'status', workspace_id: wsB, status: 'pending' }, adsy);
   const chat = { secret: 's', session_id: 'sess-bunda', wa_number: '0811999888', push_name: 'Tia', message: 'halo' };
   let r = await panggil(webhook, { body: { ...chat, msg_id: 'w1' } });
   assert.strictEqual(r.reason, 'workspace_tidak_aktif');
   assert.strictEqual(kirim.length, 0);
   assert.strictEqual(aiPrompt.length, 0, 'AI tidak dipanggil');
-
-  // order masuk ke workspace pending ditolak
-  const sec = await post(akun, { action: 'secret-order' }, bunda.cookie);
-  assert.match(sec.secret, /^bdo_/);
   const ord = { order_id: 'K-1', kode_produk: 'KUE', paket: 'A', nama: 'Tia', wa: '0811999888', total: 50000 };
   assert.strictEqual((await panggil(orderMasuk, { body: ord, headers: { 'x-orderadsy-secret': sec.secret } })).code, 403);
 
@@ -185,12 +215,14 @@ test('workspace pending: bot diam; superadmin aktifkan + pasang nomor → bot ja
   assert.strictEqual((await panggil(orderMasuk, { body: { ...ord, order_id: 'K-2' }, headers: { 'x-orderadsy-secret': sec.secret } })).code, 401);
   assert.strictEqual((await panggil(orderMasuk, { body: { ...ord, order_id: 'K-2' }, headers: { 'x-orderadsy-secret': sec2.secret } })).ok, true);
 
-  // suspend → bot diam, ACC ditolak, cron tidak kirim
+  // suspend → bot diam, ACC ditolak, cron tidak kirim, dashboard terkunci
   await post(superadmin, { action: 'status', workspace_id: wsB, status: 'suspend' }, adsy);
   const sblm = kirim.length;
   r = await panggil(webhook, { body: { ...chat, msg_id: 'w3' } });
   assert.strictEqual(r.reason, 'workspace_tidak_aktif');
-  assert.strictEqual((await post(qc, { action: 'approve', id: o.id }, bunda.cookie)).code, 403);
+  const tolak = await post(qc, { action: 'approve', id: o.id }, bunda.cookie);
+  assert.strictEqual(tolak.code, 403);
+  assert.strictEqual(tolak.status, 'suspend');
   o.qc_status = 'approved'; o.qc_at = new Date(Date.now() - 600000).toISOString();
   await panggil(followup, { method: 'GET', query: { secret: 'cron' } });
   assert.strictEqual(kirim.length, sblm, 'tidak ada WA terkirim dari workspace suspend');

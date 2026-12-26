@@ -16,6 +16,7 @@ async function api(path, { method = 'GET', body } = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && data.kode === 'belum_login') { keLogin(); throw new Error('Silakan login dulu'); }
+  if (res.status === 403 && data.kode === 'workspace_tidak_aktif' && !SAYA?.user?.is_superadmin) { location.reload(); throw new Error(data.error); }
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
 }
@@ -176,6 +177,27 @@ function gambarBanner() {
   body.insertAdjacentHTML('afterbegin', `<div id="ws-banner" class="ws-banner ${st}">${esc(teks)}</div>`);
 }
 
+/* Workspace pending / suspend: dashboard dikunci, hanya halaman ini + logout */
+function tampilTerkunci(me) {
+  const suspend = me.workspace.status === 'suspend';
+  document.title = (suspend ? 'Workspace dinonaktifkan' : 'Menunggu persetujuan') + ' · Botwa Digital';
+  document.body.innerHTML = `<div id="login-screen"><div class="login-wrap"><div class="login-card" style="text-align:center">
+    <div class="logo-area" style="margin-bottom:18px"><img src="img/logo-adsy.png" class="logo-icon" alt=""><h1>${suspend ? 'Workspace dinonaktifkan' : 'Menunggu persetujuan admin'}</h1></div>
+    <p style="font-size:14px;color:var(--text-2);line-height:1.6;margin-bottom:8px">${suspend
+      ? `Workspace <b>${esc(me.workspace.nama)}</b> sedang dinonaktifkan admin, jadi dashboard dan bot tidak bisa dipakai. Hubungi admin untuk mengaktifkan lagi.`
+      : `Terima kasih sudah daftar, ${esc(me.user.nama)}. Workspace <b>${esc(me.workspace.nama)}</b> sedang menunggu persetujuan admin. Setelah disetujui, kamu bisa langsung masuk ke dashboard.`}</p>
+    <p style="font-size:12px;color:var(--text-2);margin-bottom:20px">Login sebagai ${esc(me.user.email)}</p>
+    <button class="btn btn-primary btn-block" type="button" id="cek-lagi">Cek lagi</button>
+    <div class="auth-alt"><a href="#" id="keluar-kunci">Logout</a></div>
+  </div></div></div>`;
+  document.getElementById('cek-lagi').onclick = () => location.reload();
+  document.getElementById('keluar-kunci').onclick = async e => {
+    e.preventDefault();
+    try { await fetch('/api/akun', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) }); } catch {}
+    location.href = 'login.html';
+  };
+}
+
 /* mulai(fn): cek login, gambar sidebar, lalu jalankan fn */
 async function mulai(fn) {
   try {
@@ -183,6 +205,7 @@ async function mulai(fn) {
     if (!me.login) return keLogin();
     if (!me.workspace) { toast('Akun ini belum punya workspace', true); return; }
     SAYA = me;
+    if (me.workspace.status !== 'aktif' && !me.user.is_superadmin) return tampilTerkunci(me);
     DAFTAR_PRODUK = await api('/api/products').then(r => Array.isArray(r) ? r : []).catch(() => []);
     gambarNav();
     gambarBanner();
