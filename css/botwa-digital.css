@@ -180,3 +180,12 @@ body.light .pdf-lbl{color:#475569}
 
 /* atribut hidden selalu menang atas display:flex dll */
 [hidden]{display:none!important}
+
+/* Kirim produk digital manual */
+.kp-box{max-width:560px}
+.kp-produk{border:1px solid rgba(148,163,184,.2);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.kp-produk summary{cursor:pointer;font-size:14px}
+.kp-chip{font-size:10px;padding:2px 6px;border-radius:999px;background:rgba(59,130,246,.15);color:#60a5fa;margin-left:4px}
+.kp-grup{margin:10px 0 4px 4px}
+.kp-grup-judul{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px}
+.kp-item{display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 0 4px 24px;cursor:pointer}

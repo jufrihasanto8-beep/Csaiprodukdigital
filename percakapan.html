@@ -110,6 +110,7 @@ body.light .cm-save{color:#2563eb}
           <button class="tool-pill on" type="button" id="ai-pill">🤖 AI: <span id="ai-lbl">ON</span></button>
           <button class="tool-pill suggest-btn" type="button" id="btn-saran">✨ Saran AI</button>
           <button class="tool-pill" type="button" id="btn-greeting">👋 Greeting</button>
+          <button class="tool-pill" type="button" id="btn-kirim-produk" title="Kirim link / PDF produk digital manual">📤 Kirim Produk</button>
           <a href="produk.html" class="tool-pill" style="margin-left:auto">⚙️ Katalog & SOP</a>
         </div>
         <div class="input-row">
@@ -181,6 +182,7 @@ body.light .cm-save{color:#2563eb}
 
 <script src="js/theme.js"></script>
 <script src="js/admin.js"></script>
+<script src="js/kirim-produk.js"></script>
 <script>
 {
   nav('percakapan.html');
@@ -446,6 +448,11 @@ body.light .cm-save{color:#2563eb}
     $('msg-input').value = t; ukur(); $('msg-input').focus(); $('ai-suggest-box').style.display = 'none';
   };
   $('tutup-saran').onclick = () => { $('ai-suggest-box').style.display = 'none'; };
+  $('btn-kirim-produk').onclick = () => {
+    if (!data) return toast('Pilih percakapan dulu', true);
+    bukaKirimProduk(data.conv.id, { nama: data.customer?.nama || telp(data.customer?.wa_number), productId: data.product?.id,
+      selesai: () => { pilih(data.conv.id).catch(() => {}); muatInbox().catch(() => {}); } });
+  };
   $('btn-greeting').onclick = () => {
     if (!data) return toast('Pilih percakapan dulu', true);
     const n = data.customer?.nama ? String(data.customer.nama).split(' ')[0] : '';
