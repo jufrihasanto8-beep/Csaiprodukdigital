@@ -295,7 +295,8 @@ body.light .cl-peringatan{color:#b91c1c}
   #chat-header .ch-name,#chat-header .ch-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #chat-header .ch-sub{display:block}
   #chat-header .ch-sub .ch-live{display:inline-block;vertical-align:middle;margin-right:4px}
-  #ch-status-area{flex:1 1 0;min-width:0}
+  /* lebar minimal 90px: tidak muat di baris 1 → selalu turun ke baris 2, di samping tombol */
+  #ch-status-area{flex:1 1 90px;min-width:90px}
   #ch-status-area .ch-status-badge{display:inline-block;max-width:100%;white-space:normal;line-height:1.35}
   #chat-header .ch-acts{margin-left:auto;flex-shrink:0}
   #chat-header .act-btn{width:34px;height:34px}

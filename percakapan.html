@@ -5,8 +5,8 @@
 <link rel="icon" type="image/png" href="img/logo-adsy.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Percakapan · Botwa Digital</title>
-<link rel="stylesheet" href="css/percakapan.css?v=20261227d">
-<link rel="stylesheet" href="css/botwa-digital.css?v=20261227d">
+<link rel="stylesheet" href="css/percakapan.css?v=20261227e">
+<link rel="stylesheet" href="css/botwa-digital.css?v=20261227e">
 <style>
 /* Tambahan kecil untuk versi produk digital */
 .ctag.closing{background:rgba(168,85,247,.12);color:#c4b5fd;font-weight:600}
@@ -184,10 +184,10 @@ body.light .cm-save{color:#2563eb}
   </div>
 </div>
 
-<script src="js/theme.js?v=20261227d"></script>
-<script src="js/admin.js?v=20261227d"></script>
-<script src="js/kirim-produk.js?v=20261227d"></script>
-<script src="js/closing-manual.js?v=20261227d"></script>
+<script src="js/theme.js?v=20261227e"></script>
+<script src="js/admin.js?v=20261227e"></script>
+<script src="js/kirim-produk.js?v=20261227e"></script>
+<script src="js/closing-manual.js?v=20261227e"></script>
 <script>
 {
   nav('percakapan.html');
@@ -292,6 +292,11 @@ body.light .cm-save{color:#2563eb}
     else sa.innerHTML = '<div class="ch-status-badge live">● Live</div>';
     const br = $('badge-resume'); if (br) br.onclick = () => setAI(true);
     $('btn-selesai').title = conv.status === 'selesai' ? 'Buka lagi percakapan' : 'Tandai selesai';
+    // 🙋 = ambil alih dari AI; kalau sudah diambil alih jadi 🤖 = serahkan lagi ke AI
+    const diambil = conv.status === 'eskalasi' || conv.ai_aktif === false;
+    $('btn-ambil').textContent = diambil ? '🤖' : '🙋';
+    $('btn-ambil').title = diambil ? 'Serahkan lagi ke AI' : 'Ambil alih dari AI';
+    $('btn-ambil').setAttribute('aria-label', $('btn-ambil').title);
     $('ai-lbl').textContent = conv.ai_aktif ? 'ON' : 'OFF';
     $('ai-pill').classList.toggle('on', conv.ai_aktif); $('ai-pill').classList.toggle('off', !conv.ai_aktif);
 
@@ -433,7 +438,8 @@ body.light .cm-save{color:#2563eb}
   $('send-btn').onclick = kirim;
   $('btn-ambil').onclick = async () => {
     if (!data) return toast('Pilih percakapan dulu', true);
-    if (data.conv.status === 'eskalasi') return toast('Chat ini sudah kamu ambil alih');
+    // Sudah diambil alih → tombol yang sama menyerahkan chat lagi ke AI
+    if (data.conv.status === 'eskalasi' || data.conv.ai_aktif === false) return setAI(true);
     try { await aksi('ambil-alih'); toast('✋ AI dimatikan, kamu yang balas sekarang'); } catch (e) { toast(e.message, true); }
   };
   $('btn-selesai').onclick = async () => {
