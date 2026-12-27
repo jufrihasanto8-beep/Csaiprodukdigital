@@ -11,6 +11,7 @@ const { kirimTeks } = require('./_lib/send');
 const { kirimOrder } = require('./_lib/kirim-link');
 const { updateState, simpanPesan } = require('./_lib/customer');
 const { cariPaket } = require('./_lib/paket');
+const { urlBukti } = require('./_lib/bukti-tf');
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -28,7 +29,10 @@ module.exports = async (req, res) => {
       const st = String(req.query?.status || 'pending');
       const filter = ['pending', 'approved', 'rejected'].includes(st) ? `&qc_status=eq.${st}` : '';
       const fp = /^[0-9a-f-]{36}$/i.test(req.query?.produk || '') ? `&product_id=eq.${req.query.produk}` : '';
-      return res.status(200).json(await sbGet('orders', `?workspace_id=eq.${W}${fp}&jenis=eq.berbayar&order=created_at.desc&limit=100${filter}`));
+      const rows = await sbGet('orders', `?workspace_id=eq.${W}${fp}&jenis=eq.berbayar&order=created_at.desc&limit=100${filter}`);
+      // Foto bukti dari chat WA ada di bucket privat → link bertanda tangan 1 jam
+      const url = await urlBukti(rows.filter(r => !r.bukti_url && r.bukti_path).map(r => r.bukti_path));
+      return res.status(200).json(rows.map(({ bukti_path, ...r }) => ({ ...r, bukti_url: r.bukti_url || url[bukti_path] || null, bukti_dari_chat: !!bukti_path })));
     }
 
     const b = await bacaBody(req);

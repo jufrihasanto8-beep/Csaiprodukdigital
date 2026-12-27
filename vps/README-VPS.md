@@ -34,6 +34,11 @@ Opsional per produk: "Sapa customer di WA" → cron `/api/followup` mengirim pes
 
 `/api/order-masuk` (Secret Order per workspace + `kode_produk`) tetap jalan seperti sebelumnya.
 
+## 1a2. Bukti transfer lewat chat WA (cadangan tanpa order ADSY)
+Kalau customer bilang sudah transfer, AI minta foto bukti dan menulis `[MINTA_BUKTI]`. Foto berikutnya (atau foto yang dibaca AI sebagai bukti transfer) disimpan di Supabase Storage bucket privat `bukti-tf` dan jadi order pending di QC. Nominal dibaca AI; kalau sama persis dengan harga satu paket, paket itu dipilih, kalau tidak CS memilih paket waktu ACC. Satu percakapan hanya punya satu order pending, foto berikutnya ditempel ke order itu. Butuh `sql/migrasi-007-bukti-tf-chat.sql`.
+
+Gateway harus meneruskan foto di webhook sebagai `media_url` berisi `data:image/...;base64,...` (sama dengan worker Botwa). Kalau `media_url` kosong, order tetap dibuat (kalau bot sudah minta bukti) dengan catatan "Foto tidak terbaca dari WA".
+
 ## 1b. Kirim PDF
 Paket (maks 10) dan ebook gratis (maks 3) bisa punya beberapa **File PDF** (Katalog & SOP). Waktu ACC / kirim ebook gratis, dashboard memanggil gateway `/send` dengan `document_url`, `file_name`, `mimetype: application/pdf`, `caption`, satu PDF per panggilan, berurutan. Gateway mengunduh file (maks 15 MB, link harus publik) lalu mengirimnya sebagai dokumen WA. Link (teks) dikirim dulu kalau diisi.
 

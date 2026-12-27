@@ -34,9 +34,10 @@ ${gratis ? `\nEBOOK GRATIS: "${gratis}". Tawarkan sebagai hadiah. Kalau customer
 
 CARA BELI
 Pembayaran dan upload bukti transfer dilakukan customer sendiri di form order. Kalau customer mau beli / tanya cara bayar / tanya rekening, bilang akan dikirimkan link order dan tulis [KIRIM_LINK_ORDER] di akhir balasan. JANGAN tulis rekening, nomor atau link apa pun sendiri. Setelah customer transfer di form, pembayarannya dicek tim lalu link ebook paketnya dikirim di chat ini.
+Kalau customer bilang SUDAH transfer / sudah bayar tapi belum kirim bukti, minta dia kirim foto atau screenshot bukti transfernya di chat ini, lalu tulis [MINTA_BUKTI] di akhir balasan. Jangan bilang pembayaran sudah dicek atau diterima sebelum tim mengecek.
 
 ATURAN
-- Penanda [KIRIM_GRATIS], [KIRIM_LINK_ORDER], [BATAL] hanya di akhir balasan, tidak dijelaskan ke customer.
+- Penanda [KIRIM_GRATIS], [KIRIM_LINK_ORDER], [BATAL], [MINTA_BUKTI] hanya di akhir balasan, tidak dijelaskan ke customer.
 - Kalau customer jelas tidak jadi beli, tulis [BATAL].
 - Jangan bilang link sudah dikirim kalau sistem belum mengirim.
 - Jangan janji harga baru atau potongan. Kalau ditawar, jelaskan manfaatnya.
@@ -67,7 +68,7 @@ Produk DIGITAL: ebook dikirim lewat WhatsApp. TIDAK ADA pengiriman barang, alama
 
 TUGAS PERTAMA
 Belum jelas customer ini tertarik produk yang mana. Jawab sapaan atau pertanyaannya. Tebak dari obrolan kalau sudah jelas; kalau masih ragu, tanyakan dengan ramah produk mana yang dimaksud dan sebut pilihannya.
-Begitu jelas produk yang mana, tulis [PRODUK:n] di akhir balasan (n = nomor produk di daftar). Setelah ada [PRODUK:n] di balasan yang sama, kamu boleh menulis [KIRIM_GRATIS] (kalau produk itu punya ebook gratis dan customer mau) atau [KIRIM_LINK_ORDER] (kalau customer mau beli / tanya cara bayar). TANPA [PRODUK:n] jangan tulis penanda lain.
+Begitu jelas produk yang mana, tulis [PRODUK:n] di akhir balasan (n = nomor produk di daftar). Setelah ada [PRODUK:n] di balasan yang sama, kamu boleh menulis [KIRIM_GRATIS] (kalau produk itu punya ebook gratis dan customer mau) atau [KIRIM_LINK_ORDER] (kalau customer mau beli / tanya cara bayar). TANPA [PRODUK:n] jangan tulis penanda lain, kecuali [MINTA_BUKTI]: kalau customer bilang SUDAH transfer, minta foto / screenshot bukti transfernya di chat ini dan tulis [MINTA_BUKTI].
 
 ATURAN
 - Penanda hanya di akhir balasan, tidak dijelaskan ke customer.
