@@ -168,8 +168,15 @@
     } catch (e) {
       $('wa-qr-box').innerHTML = `<div class="hint">⚠️ ${esc(e.message)}</div>`;
     }
-    // Berhenti cek setelah 5 menit supaya tidak polling terus kalau ditinggal
-    if (Date.now() - qrMulai > 5 * 60000) { $('wa-qr-box').innerHTML = '<div class="hint">QR kedaluwarsa. Klik Hubungkan WA lagi.</div>'; qrProduk = null; return; }
+    // 5 menit belum di-scan → berhenti cek dan matikan sesinya di server WA (tidak dibiarkan bikin QR terus)
+    if (Date.now() - qrMulai > 5 * 60000) {
+      qrProduk = null;
+      $('wa-qr-box').innerHTML = '<div class="hint">QR kedaluwarsa, sesi dibatalkan. Klik Hubungkan WA lagi kalau mau scan.</div>';
+      $('wa-qr-tutup').textContent = 'Tutup';
+      try { await api('/api/wa', { method: 'POST', body: { action: 'putus', product_id: id } }); } catch {}
+      muatWA();
+      return;
+    }
     qrTimer = setTimeout(cekQR, 4000);
   }
 
@@ -198,6 +205,14 @@
       toast(`WA ${b.dataset.nama} diputus`);
       await muatWA();
     } catch (x) { toast(x.message, true); b.dataset.yakin = ''; b.textContent = 'Coba lagi'; }
+  });
+
+  // Tab ditutup / pindah halaman waktu QR belum di-scan → batalkan sesi (keepalive supaya tetap terkirim)
+  window.addEventListener('pagehide', () => {
+    if (!qrProduk) return;
+    fetch('/api/wa', { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'putus', product_id: qrProduk }) }).catch(() => {});
+    qrProduk = null;
   });
 
   // Batal sebelum tersambung = sesi dilepas di server WA; setelah tersambung tombol ini cuma menutup

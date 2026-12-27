@@ -13,11 +13,41 @@ const { wajibLogin } = require('./_lib/auth');
 const G = require('./_lib/gateway');
 
 const UUID = /^[0-9a-f-]{36}$/i;
+const QR_BASI_MENIT = 10;   // sesi yang belum di-scan selama ini dimatikan cron
 
 async function produkSaya(W, id) {
   if (!UUID.test(String(id || ''))) return null;
-  const [p] = await sbGet('products', `?id=eq.${id}&workspace_id=eq.${W}&select=id,nama,aktif,wa_session_id&limit=1`);
+  const [p] = await sbGet('products', `?id=eq.${id}&workspace_id=eq.${W}&limit=1`);
   return p || null;
+}
+
+/* Jam mulai QR: best-effort, supaya dashboard tetap jalan walau migrasi-003 belum dijalankan */
+async function tandaiQR(p, nilai) {
+  if (nilai === null && !p.wa_qr_mulai) return;
+  await sbPatch('products', `?id=eq.${p.id}&workspace_id=eq.${p.workspace_id}`, { wa_qr_mulai: nilai }).catch(e => console.error('[wa] wa_qr_mulai', e.message));
+}
+
+/**
+ * Cadangan di server (dipanggil cron /api/followup): sesi QR yang ditinggal lebih dari 10 menit
+ * (tab ditutup, HP mati, dsb) dimatikan di gateway dan dilepas dari produk.
+ * Hanya status yang jelas belum tersambung yang dimatikan; connecting/reconnecting dicek lagi di putaran berikutnya.
+ */
+async function bersihkanQRBasi() {
+  const batas = new Date(Date.now() - QR_BASI_MENIT * 60000).toISOString();
+  const rows = await sbGet('products', `?wa_qr_mulai=lt.${batas}&order=wa_qr_mulai.asc&limit=20`);
+  const hasil = [];
+  for (const p of rows) {
+    try {
+      if (!p.wa_session_id || !G.SESI_VALID.test(p.wa_session_id)) { await tandaiQR(p, null); hasil.push({ id: p.id, aksi: 'lepas_tanda' }); continue; }
+      const st = await G.statusSesi(p.wa_session_id);
+      if (st.status === 'connected') { await tandaiQR(p, null); hasil.push({ id: p.id, aksi: 'tersambung' }); continue; }
+      if (!['qr_ready', 'not_found', 'logged_out'].includes(st.status)) { hasil.push({ id: p.id, aksi: 'tunggu', status: st.status }); continue; }
+      await G.stopSesi(p.wa_session_id);
+      await sbPatch('products', `?id=eq.${p.id}&workspace_id=eq.${p.workspace_id}`, { wa_session_id: null, wa_qr_mulai: null });
+      hasil.push({ id: p.id, aksi: 'dimatikan' });
+    } catch (e) { hasil.push({ id: p.id, error: e.message }); }
+  }
+  return hasil;
 }
 
 async function statusAman(sid) {
@@ -26,7 +56,7 @@ async function statusAman(sid) {
   catch (e) { return { status: 'error', nomor: null, error: e.message }; }
 }
 
-module.exports = async (req, res) => {
+const handler = async (req, res) => {
   const s = await wajibLogin(req, res); if (!s) return;
   const W = s.workspace.id;
   const owner = s.role === 'owner';
@@ -34,8 +64,12 @@ module.exports = async (req, res) => {
     if (req.method === 'GET') {
       const aksi = req.query?.aksi || 'status';
       if (aksi === 'status') {
-        const rows = await sbGet('products', `?workspace_id=eq.${W}&select=id,nama,aktif,wa_session_id&order=created_at.asc`);
-        const list = await Promise.all(rows.map(async p => ({ id: p.id, nama: p.nama, aktif: p.aktif, ...(await statusAman(p.wa_session_id)) })));
+        const rows = await sbGet('products', `?workspace_id=eq.${W}&order=created_at.asc`);
+        const list = await Promise.all(rows.map(async p => {
+          const st = await statusAman(p.wa_session_id);
+          if (st.status === 'connected') await tandaiQR(p, null);
+          return { id: p.id, nama: p.nama, aktif: p.aktif, ...st };
+        }));
         return res.status(200).json({ produk: list, bisa_ubah: owner, gateway_siap: !!(process.env.BAILEYS_URL && process.env.WEBHOOK_SECRET) });
       }
       if (aksi === 'qr') {
@@ -44,6 +78,7 @@ module.exports = async (req, res) => {
         if (!p) return res.status(404).json({ error: 'Produk tidak ditemukan' });
         if (!p.wa_session_id) return res.status(200).json({ status: 'belum', nomor: null, qr: null });
         const st = await G.statusSesi(p.wa_session_id);
+        if (st.status === 'connected') await tandaiQR(p, null);
         const qr = st.status === 'qr_ready' ? (await G.qrSesi(p.wa_session_id)).qr : null;
         return res.status(200).json({ ...st, qr });
       }
@@ -66,6 +101,7 @@ module.exports = async (req, res) => {
         if (!r.length) return res.status(404).json({ error: 'Produk tidak ditemukan' });
       }
       await G.mulaiSesi(sid);
+      await tandaiQR(p, new Date().toISOString());
       return res.status(200).json({ ok: true, status: 'connecting' });
     }
 
@@ -74,6 +110,7 @@ module.exports = async (req, res) => {
       if (G.SESI_VALID.test(p.wa_session_id)) await G.stopSesi(p.wa_session_id);
       // Sesi dilepas dari produk hanya setelah gateway memastikan berhenti, supaya tidak ada nomor yatim yang chat-nya hilang
       await sbPatch('products', `?id=eq.${p.id}&workspace_id=eq.${W}`, { wa_session_id: null });
+      await tandaiQR(p, null);
       return res.status(200).json({ ok: true });
     }
 
@@ -83,3 +120,7 @@ module.exports = async (req, res) => {
     return res.status(502).json({ error: e.message });
   }
 };
+
+module.exports = handler;
+module.exports.bersihkanQRBasi = bersihkanQRBasi;
+module.exports.QR_BASI_MENIT = QR_BASI_MENIT;

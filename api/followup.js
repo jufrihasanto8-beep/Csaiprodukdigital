@@ -8,6 +8,7 @@
  *    - dingin            : belum dapat gratis & belum beli (jeda 2 jam)
  *    Tidak di-FU: order sedang dicek, sudah pernah beli, batal.
  *    Hanya kalau pesan terakhir dari bot (customer tidak sedang menunggu jawaban).
+ * 3. Matikan sesi QR Hubungkan WA yang ditinggal (belum di-scan > 10 menit).
  * Workspace yang pending / disuspend dilewati (tidak kirim apa pun).
  */
 const crypto = require('crypto');
@@ -17,6 +18,7 @@ const { kirimOrder } = require('./_lib/kirim-link');
 const { simpanPesan } = require('./_lib/customer');
 const { formatPaket, linkAman } = require('./_lib/paket');
 const { ambilWorkspace, wsAktif } = require('./_lib/auth');
+const { bersihkanQRBasi } = require('./wa');
 
 const MAKS_FU_PER_JALAN = 10;
 const MAKS_HARI = 3;
@@ -112,6 +114,10 @@ const handler = async (req, res) => {
       } catch (e) {
         hasil.fu.push({ conv: c.id, tahap, error: e.message });
       }
+    }
+    // ── 3. Sesi QR yang ditinggal ────────────────────────────────
+    if (process.env.BAILEYS_URL && process.env.WEBHOOK_SECRET) {
+      hasil.qr_basi = await bersihkanQRBasi().catch(e => [{ error: e.message }]);
     }
     // Bersihkan sesi login yang sudah kedaluwarsa
     await sbDelete('sessions', `?expires_at=lt.${new Date().toISOString()}`).catch(() => {});
