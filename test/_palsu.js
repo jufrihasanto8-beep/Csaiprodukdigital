@@ -34,7 +34,8 @@ function dbPalsu() {
     products: [PRODUK_ADSY()],
     customers: [], conversations: [], conv_messages: [], orders: [], followup_log: [], wa_nomor: [],
   };
-  let n = 0, aiJawab = [], vpsMati = false, dokMati = false;
+  let n = 0, aiJawab = [], vpsMati = false, dokMati = false, storageMati = false;
+  const storage = {};
   const kirim = [], aiPrompt = [];
   const gateway = { sesi: {}, log: [] };
   const ambil = (row, k) => k.includes('->>') ? row[k.split('->>')[0]]?.[k.split('->>')[1]] : row[k];
@@ -72,6 +73,16 @@ function dbPalsu() {
       if (u.pathname.startsWith('/qr-data/')) { const x = gateway.sesi[id]; return ok(x?.status === 'qr_ready' ? { qrDataUrl: 'data:image/png;base64,QQ==', status: 'qr_ready' } : { qrDataUrl: null, status: x?.status || 'not_found' }); }
       return ok({ error: 'not found' }, 404);
     }
+    if (u.pathname.startsWith('/storage/v1/object/sign/')) {
+      const b = JSON.parse(opt.body);
+      return ok(b.paths.map(p => storage[p] ? { path: p, signedURL: `/object/sign/bukti-tf/${p}?token=t` } : { path: p, error: 'not found' }));
+    }
+    if (u.pathname.startsWith('/storage/v1/object/')) {
+      if (storageMati) return ok({ error: 'storage mati' }, 500);
+      const p = decodeURIComponent(u.pathname.replace(/^\/storage\/v1\/object\/[^/]+\//, ''));
+      storage[p] = { type: opt.headers?.['Content-Type'], size: opt.body?.length };
+      return ok({ Key: p });
+    }
     const tabel = u.pathname.split('/').pop();
     const qs = [...u.searchParams.entries()];
     const rows = db[tabel];
@@ -99,7 +110,7 @@ function dbPalsu() {
     const lim = qs.find(q => q[0] === 'limit'); if (lim) m = m.slice(0, +lim[1]);
     return ok(m);
   };
-  return { db, kirim, aiPrompt, gateway, setAI: (...j) => { aiJawab = j; }, setVPS: mati => { vpsMati = mati; }, setDok: mati => { dokMati = mati; } };
+  return { db, kirim, aiPrompt, gateway, storage, setStorage: mati => { storageMati = mati; }, setAI: (...j) => { aiJawab = j; }, setVPS: mati => { vpsMati = mati; }, setDok: mati => { dokMati = mati; } };
 }
 
 /* Panggil handler Vercel; cookie dari Set-Cookie dikembalikan sebagai .cookie */

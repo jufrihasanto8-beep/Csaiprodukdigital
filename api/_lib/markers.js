@@ -3,6 +3,7 @@
  *   [KIRIM_GRATIS]      → kirim link ebook gratis (sekali per percakapan)
  *   [KIRIM_LINK_ORDER]  → sistem kirim link form order ADSY produk ini
  *   [BATAL]             → customer tidak jadi beli (follow up berhenti)
+ *   [MINTA_BUKTI]       → customer bilang sudah transfer: foto berikutnya diperlakukan sebagai bukti TF (masuk QC)
  *   [PRODUK:n]          → nomor dipakai banyak produk: customer jelas maksudnya produk ke-n di daftar
  * Link selalu ditempel sistem dari data produk, bukan ditulis AI (cegah link karangan).
  */
@@ -12,13 +13,14 @@ function bacaPenanda(teks) {
     kirimGratis: /\[KIRIM_GRATIS\]/i.test(t),
     linkOrder: /\[KIRIM_LINK_ORDER\]/i.test(t),
     batal: /\[BATAL\]/i.test(t),
+    mintaBukti: /\[MINTA_BUKTI\]/i.test(t),
     produk: (() => { const m = t.match(/\[PRODUK\s*:\s*(\d{1,2})\]/i); return m ? parseInt(m[1], 10) : null; })(),
   };
 }
 
 function hapusPenanda(teks) {
   return String(teks || '')
-    .replace(/\[(KIRIM_GRATIS|KIRIM_LINK_ORDER|BATAL)\]/gi, '')
+    .replace(/\[(KIRIM_GRATIS|KIRIM_LINK_ORDER|BATAL|MINTA_BUKTI)\]/gi, '')
     .replace(/\[PRODUK\s*:\s*\d*\]/gi, '')
     .replace(/https?:\/\/\S+/gi, '')        // AI tidak boleh menulis link sendiri
     .replace(/[ \t]+\n/g, '\n')

@@ -91,7 +91,7 @@
           <div class="qc-row"><div><div class="qc-name">${esc(r.customer_nama || '-')}</div><div class="qc-produk">${esc(r.product_nama)} · ${r.paket_nama ? esc(r.paket_nama) : '<span style="color:#f59e0b">paket belum dipilih</span>'}</div></div><span class="qc-badge ${bc}">${bt}</span></div>
           <div class="qc-row"><span class="qc-label">Total</span><span class="qc-val-nominal">${rp(r.total)}</span></div>
           <div class="qc-row"><span class="qc-label">No. WA</span><span class="qc-val">${esc(r.customer_phone)}</span></div>
-          <div class="qc-row"><span class="qc-label">Order ADSY</span><span class="qc-val">${esc(r.orderadsy_id || '-')}</span></div>
+          <div class="qc-row"><span class="qc-label">${r.orderadsy_id || !r.bukti_dari_chat ? 'Order ADSY' : 'Sumber'}</span><span class="qc-val">${esc(r.orderadsy_id || (r.bukti_dari_chat ? 'Bukti dari chat WA' : '-'))}</span></div>
           <div class="qc-row"><span class="qc-label">Masuk</span><span class="qc-time">${tgl(r.created_at)}</span></div>
           ${r.catatan ? `<div class="qc-warn">⚠️ ${esc(r.catatan)}</div>` : ''}
           ${r.bukti_url ? `<a href="${esc(r.bukti_url)}" target="_blank" rel="noopener" style="font-size:11px">Buka bukti di tab baru</a>` : ''}

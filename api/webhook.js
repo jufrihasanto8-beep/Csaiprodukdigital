@@ -6,6 +6,7 @@
  *  - Lead CTWA baru            → bot sapa + kirim link ebook gratis (kalau diaktifkan di produk)
  *  - Mau beli                  → [KIRIM_LINK_ORDER] → sistem kirim link form order ADSY
  *  - Sudah order di order ADSY → order dicari lewat nomor WA, bot bilang pembayaran sedang dicek
+ *  - Sudah transfer (tanpa order ADSY) → bot minta foto bukti [MINTA_BUKTI] → foto masuk QC (api/_lib/bukti-tf.js)
  *  - Satu nomor banyak produk  → produk dipilih lewat api/_lib/rute.js (iklan CTWA → percakapan → order → AI tanya)
  */
 const crypto = require('crypto');
@@ -19,6 +20,7 @@ const { linkAman, gratisSiap } = require('./_lib/paket');
 const { kirimTeks } = require('./_lib/send');
 const { kirimGratis } = require('./_lib/kirim-link');
 const { ambilWorkspace, wsAktif } = require('./_lib/auth');
+const { prosesGambar } = require('./_lib/bukti-tf');
 
 const SKIP_TYPES = ['protocolMessage', 'reactionMessage', 'senderKeyDistributionMessage', 'ephemeralMessage'];
 const AI_MODEL = process.env.AI_MODEL || 'claude-haiku-5-5';
@@ -85,12 +87,10 @@ module.exports = async (req, res) => {
     const state = conv.state || {};
     const jid = customer.reply_jid || reply_jid;
 
-    // Gambar saat order sedang dicek = biasanya bukti TF (sudah diupload di order ADSY) → jawab tetap, tanpa AI
-    if (messageType === 'image' && state.awaiting_qc) {
-      const balas = 'Terima kasih kak 🙏 Pembayarannya sedang dicek tim, link ebook-nya langsung kami kirim di chat ini begitu selesai ya.';
-      await kirimTeks(sessionId, jid, balas);
-      await simpanPesan(conv.id, 'ai', balas);
-      return res.status(200).json({ ok: true, action: 'gambar_saat_qc' });
+    // Gambar: bukti transfer lewat chat → simpan + order pending di QC; saat order dicek → ditempel, jawab tetap tanpa AI
+    if (messageType === 'image') {
+      const g = await prosesGambar({ W, product, conv, customer, sessionId, jid, mediaUrl: body.media_url, ai: resolveAI(product), pasti });
+      if (g) return res.status(200).json({ ok: true, action: g.aksi });
     }
 
     let catatan = '';
@@ -166,6 +166,8 @@ module.exports = async (req, res) => {
       }
     }
     if (tanda.batal) patch.is_cancelled = true;
+    // Customer bilang sudah transfer → foto berikutnya diperlakukan sebagai bukti TF
+    if (tanda.mintaBukti && !state.awaiting_qc) patch.minta_bukti_at = new Date().toISOString();
 
     await updateState(conv.id, patch, { status: conv.status === 'baru' ? 'aktif' : conv.status });
     return res.status(200).json({ ok: true, action: 'ai_reply', penanda: tanda, conv_baru: convBaru });
