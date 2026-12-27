@@ -115,7 +115,7 @@ async function stats(W, q) {
     gratis: orders.filter(o => o.jenis === 'gratis').length,
     menunggu_qc: bayar.filter(o => o.qc_status === 'pending').length,
     ditolak: bayar.filter(o => o.qc_status === 'rejected').length,
-    sumber: { ctwa: convs.filter(c => c.sumber === 'ctwa').length, form: convs.filter(c => c.sumber === 'form').length, inbound: convs.filter(c => c.sumber === 'inbound').length },
+    sumber: { ctwa: convs.filter(c => c.sumber === 'ctwa').length, form: convs.filter(c => c.sumber === 'form').length, inbound: convs.filter(c => c.sumber === 'inbound').length, manual: convs.filter(c => c.sumber === 'manual').length },
     per_hari: Object.values(hari),
     per_produk: perProduk,
     per_paket: Object.values(perPaket).sort((a, b) => b.omset - a.omset),

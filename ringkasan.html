@@ -6,10 +6,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Ringkasan · Botwa Digital</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-<link rel="stylesheet" href="css/style.css?v=20261227e">
-<link rel="stylesheet" href="css/botwa-ui.css?v=20261227e">
-<link rel="stylesheet" href="css/botwa-hal.css?v=20261227e">
-<link rel="stylesheet" href="css/botwa-digital.css?v=20261227e">
+<link rel="stylesheet" href="css/style.css?v=20261227f">
+<link rel="stylesheet" href="css/botwa-ui.css?v=20261227f">
+<link rel="stylesheet" href="css/botwa-hal.css?v=20261227f">
+<link rel="stylesheet" href="css/botwa-digital.css?v=20261227f">
 </head>
 <body>
 <script>if(localStorage.getItem('cs_theme')==='light')document.body.classList.add('light');</script>
@@ -67,9 +67,9 @@
   </div>
 </div>
 </div>
-<script src="js/theme.js?v=20261227e"></script>
-<script src="js/admin.js?v=20261227e"></script>
-<script src="js/drp.js?v=20261227e"></script>
+<script src="js/theme.js?v=20261227f"></script>
+<script src="js/admin.js?v=20261227f"></script>
+<script src="js/drp.js?v=20261227f"></script>
 <script>
 {
   nav('ringkasan.html');
@@ -132,7 +132,7 @@
 
     const order = s.closing + s.menunggu_qc + s.ditolak;
     $('funnel').innerHTML = barisFunnel([['Lead', s.lead], ['Dapat ebook gratis', s.gratis], ['Order masuk', order], ['ACC (closing)', s.closing]], s.lead);
-    $('sumber').innerHTML = barisFunnel([['Iklan CTWA', s.sumber.ctwa], ['Form order', s.sumber.form], ['Chat langsung', s.sumber.inbound]], s.lead);
+    $('sumber').innerHTML = barisFunnel([['Iklan CTWA', s.sumber.ctwa], ['Form order', s.sumber.form], ['Chat langsung', s.sumber.inbound], ['Lead manual', s.sumber.manual || 0]], s.lead);
     $('tb-produk').innerHTML = s.per_produk.length ? s.per_produk.map(p => `<tr><td class="c-nm">${esc(p.nama)}</td><td>${p.lead}</td><td>${p.closing}</td><td>${p.closing_rate}%</td><td>${rp(p.omset)}</td></tr>`).join('')
       : '<tr><td colspan="5" class="empty-cell">Belum ada produk. Tambah di Katalog & SOP.</td></tr>';
     $('tb-paket').innerHTML = s.per_paket.length ? s.per_paket.map(p => `<tr><td class="c-nm">${esc(p.paket)}</td><td>${p.closing}</td><td>${rp(p.omset)}</td></tr>`).join('')
