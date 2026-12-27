@@ -77,7 +77,7 @@ function gambarPemilihProduk() {
   const aktif = DAFTAR_PRODUK.find(p => p.id === produkAktif());
   const idx = aktif ? DAFTAR_PRODUK.indexOf(aktif) : -1;
   const av = aktif ? `<div class="prod-sw-av" style="background:${WARNA[idx % WARNA.length]}">${esc(inisial(aktif.nama))}</div>` : '<div class="prod-sw-av all">📋</div>';
-  const sub = aktif ? (aktif.wa_session_id ? '<span style="color:#22c55e">● Nomor WA tersambung</span>' : '<span style="color:#f59e0b">● Nomor WA belum dipasang</span>') : `${DAFTAR_PRODUK.length} produk`;
+  const sub = aktif ? (aktif.wa_session_id ? '<span style="color:#22c55e">● Nomor WA dipasang</span>' : '<span style="color:#f59e0b">● Nomor WA belum dipasang</span>') : `${DAFTAR_PRODUK.length} produk`;
   root.innerHTML = `<div class="prod-sw-trigger" id="ps-trigger" role="button" tabindex="0" aria-haspopup="listbox">
       ${av}<div class="prod-sw-info"><div class="prod-sw-name">${esc(aktif ? aktif.nama : 'Semua Produk')}</div><div class="prod-sw-sub">${sub}</div></div>
       <div class="prod-sw-arrow">▼</div></div>`;

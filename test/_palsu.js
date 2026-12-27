@@ -36,6 +36,7 @@ function dbPalsu() {
   };
   let n = 0, aiJawab = [], vpsMati = false;
   const kirim = [], aiPrompt = [];
+  const gateway = { sesi: {}, log: [] };
   const ambil = (row, k) => k.includes('->>') ? row[k.split('->>')[0]]?.[k.split('->>')[1]] : row[k];
   const cocok = (row, qs) => qs.every(([k, v]) => {
     if (['select', 'order', 'limit', 'offset'].includes(k)) return true;
@@ -53,7 +54,20 @@ function dbPalsu() {
     const u = new URL(url);
     const ok = (b, status = 200) => ({ ok: status < 300, status, json: async () => b, text: async () => (typeof b === 'string' ? b : JSON.stringify(b)) });
     if (u.host === 'api.anthropic.com') { const b = JSON.parse(opt.body); aiPrompt.push(b.system); return ok({ content: [{ type: 'text', text: aiJawab.shift() || 'Halo kak' }] }); }
-    if (u.host === 'vps.test') { if (vpsMati) return ok('Session tidak aktif', 500); kirim.push(JSON.parse(opt.body)); return ok({ ok: true }); }
+    if (u.host === 'vps.test') {
+      if (u.pathname === '/send') { if (vpsMati) return ok('Session tidak aktif', 500); kirim.push(JSON.parse(opt.body)); return ok({ ok: true }); }
+      // Gateway palsu: cek secret seperti VPS (GET lewat header, POST lewat body)
+      const secret = opt.method === 'POST' ? JSON.parse(opt.body).secret : opt.headers?.['x-gateway-secret'];
+      gateway.log.push({ path: u.pathname, method: opt.method || 'GET', query: u.search, body: opt.body ? JSON.parse(opt.body) : null });
+      if (secret !== process.env.WEBHOOK_SECRET) return ok({ error: 'Unauthorized' }, 401);
+      if (gateway.mati) return ok({ error: 'gateway error' }, 500);
+      const id = decodeURIComponent(u.pathname.split('/').pop());
+      if (u.pathname === '/session/start') { const b = JSON.parse(opt.body); gateway.sesi[b.session_id] = { status: 'qr_ready', waNumber: null }; return ok({ ok: true }); }
+      if (u.pathname === '/session/stop') { const b = JSON.parse(opt.body); if (!gateway.sesi[b.session_id]) return ok({ error: 'Session tidak ditemukan' }, 404); delete gateway.sesi[b.session_id]; return ok({ ok: true }); }
+      if (u.pathname.startsWith('/session/status/')) { const x = gateway.sesi[id]; return ok(x ? { status: x.status, waNumber: x.waNumber } : { status: 'not_found', waNumber: null }); }
+      if (u.pathname.startsWith('/qr-data/')) { const x = gateway.sesi[id]; return ok(x?.status === 'qr_ready' ? { qrDataUrl: 'data:image/png;base64,QQ==', status: 'qr_ready' } : { qrDataUrl: null, status: x?.status || 'not_found' }); }
+      return ok({ error: 'not found' }, 404);
+    }
     const tabel = u.pathname.split('/').pop();
     const qs = [...u.searchParams.entries()];
     const rows = db[tabel];
@@ -81,7 +95,7 @@ function dbPalsu() {
     const lim = qs.find(q => q[0] === 'limit'); if (lim) m = m.slice(0, +lim[1]);
     return ok(m);
   };
-  return { db, kirim, aiPrompt, setAI: (...j) => { aiJawab = j; }, setVPS: mati => { vpsMati = mati; } };
+  return { db, kirim, aiPrompt, gateway, setAI: (...j) => { aiJawab = j; }, setVPS: mati => { vpsMati = mati; } };
 }
 
 /* Panggil handler Vercel; cookie dari Set-Cookie dikembalikan sebagai .cookie */

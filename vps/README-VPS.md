@@ -1,15 +1,19 @@
 # Yang perlu dikerjakan di VPS
 
-Botwa Digital memakai gateway Baileys yang sama dengan Botwa. Ebook dikirim sebagai **link** (teks biasa), jadi endpoint `/send` di VPS **tidak perlu diubah**. Yang perlu: nomor WA baru + tujuan webhook + cron.
+Botwa Digital memakai salinan gateway Baileys Botwa yang berjalan terpisah. Ebook dikirim sebagai **link** (teks biasa) lewat endpoint `/send`. Yang perlu: env gateway di Vercel + cron.
 
-## 1. Nomor WA khusus produk digital
-1. Buat session/worker baru untuk nomor WA produk digital (cara sama seperti nomor CS Botwa).
-2. Arahkan webhook pesan masuk session itu ke Vercel proyek baru:
-   `https://<domain-botwa-digital>/api/webhook`
-   - Salinan baileys-server di repo Botwa membaca `session-webhooks.json` (`{ "nama_session": "https://..." }`). Kalau worker di VPS memakai cara yang sama, cukup tambah 1 baris di file itu. Kalau tidak, set env webhook di worker nomor baru.
-3. `WEBHOOK_SECRET` di Vercel proyek baru harus sama dengan secret yang dipakai worker VPS.
-4. Isi nama session itu di dashboard Produk → **WA session id**.
-5. Restart **hanya** worker nomor baru, bukan semua proses VPS.
+## 1. Nomor WA: Hubungkan WA dari dashboard
+Gateway produk digital sudah terpisah dari Botwa (pm2 `prodig-gateway` di VPS, port 3300, daemon pm2 sendiri `pm2-prodig`).
+Nomor WA dipasang owner workspace sendiri di **Pengaturan → Hubungkan WA** (scan QR). Tidak perlu ubah file di VPS per nomor.
+
+Env Vercel yang wajib:
+- `BAILEYS_URL` = alamat gateway produk digital (mis. `http://<ip-vps>:3300`, tanpa garis miring di akhir).
+- `WEBHOOK_SECRET` = sama persis dengan `PRODIG_GATEWAY_SECRET` di VPS. Dipakai untuk semua panggilan ke gateway dan untuk cek webhook masuk.
+- `WA_WEBHOOK_URL` (opsional) = tujuan webhook per sesi. Kosong = default gateway (`https://csprodig.com/api/webhook`).
+
+Alur: dashboard → `/api/wa` (login, owner) → gateway `/session/start` (session id dibuat server, `pd_xxx`, disimpan di produk) → QR diambil server lewat `/qr-data/:id` → status `/session/status/:id`. Putuskan → `/session/stop` dengan `remove: true`, lalu session id dilepas dari produk. Secret tidak pernah dikirim ke browser.
+
+Superadmin masih bisa mengisi WA session id manual di halaman Semua Workspace kalau perlu.
 
 ## 2. Batas pesan harian
 - Di salinan repo, batas 50 pesan/hari (`MAX_OUTBOUND_PER_DAY`) hanya dihitung untuk pesan `is_outbound: true` (pesan pertama ke orang yang belum chat). Balasan ke customer yang sudah chat tidak memakai `is_outbound`.
