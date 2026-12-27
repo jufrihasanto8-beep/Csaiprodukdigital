@@ -178,6 +178,16 @@ body.light .pdf-lbl{color:#475569}
 
 /* Kirim produk digital manual */
 .kp-box{max-width:560px}
+.cl-box{max-width:520px}
+.cl-baris{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cl-opsi{display:flex;align-items:flex-start;gap:8px;font-size:13px;padding:5px 0;cursor:pointer;line-height:1.4}
+.cl-opsi input{margin-top:3px;flex-shrink:0}
+.cl-opsi .hint{display:block}
+.cl-pending{border:1px solid rgba(245,158,11,.35);background:rgba(245,158,11,.08);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.cl-pending-judul{font-weight:600;font-size:13px;margin-bottom:4px}
+.cl-peringatan{margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);color:#fca5a5;font-size:12.5px}
+body.light .cl-peringatan{color:#b91c1c}
+#cl-simpan.cl-paksa{background:#dc2626;border-color:#dc2626}
 .kp-produk{border:1px solid rgba(148,163,184,.2);border-radius:10px;padding:10px 12px;margin-bottom:10px}
 .kp-produk summary{cursor:pointer;font-size:14px}
 .kp-chip{font-size:10px;padding:2px 6px;border-radius:999px;background:rgba(59,130,246,.15);color:#60a5fa;margin-left:4px}
@@ -232,7 +242,8 @@ body.light .pdf-lbl{color:#475569}
   .drp-cal-wrap,.drp-calendars{flex-wrap:wrap}
   .ws-row{flex-wrap:wrap}
   .wa-pilih{max-width:100%;flex:1 1 100%}
-  .kp-box{max-width:none}
+  .kp-box,.cl-box{max-width:none}
+  .cl-baris{grid-template-columns:1fr}
   #toast{left:12px!important;right:12px!important;bottom:12px!important;max-width:none!important;transform:none!important;white-space:normal!important;text-align:center}
 }
 
