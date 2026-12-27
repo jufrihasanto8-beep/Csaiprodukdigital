@@ -15,7 +15,7 @@ const { linkAman, pdfAman, MAKS_PDF_PAKET, MAKS_PDF_GRATIS } = require('./_lib/p
 
 const KOLOM = ['nama', 'kode_orderadsy', 'aktif', 'wa_session_id', 'paket', 'link_order', 'ebook_gratis',
   'gratis_otomatis_ctwa', 'pesan_gratis', 'pesan_pengantar', 'qc_group_jid', 'recap_group_jid',
-  'product_knowledge', 'persona_cs_nama', 'persona_cs_gaya', 'ai_provider', 'ai_api_key', 'wa_nomor_id', 'ctwa_ad_ids', 'sapa_form', 'pesan_form'];
+  'product_knowledge', 'persona_cs_nama', 'persona_cs_gaya', 'ai_provider', 'ai_api_key', 'wa_nomor_id', 'ctwa_ad_ids', 'sapa_form', 'pesan_form', 'sop_after_sales'];
 const UUID = /^[0-9a-f-]{36}$/i;
 const crypto = require('crypto');
 const AD_ID = /^[A-Za-z0-9_.:-]{1,64}$/;

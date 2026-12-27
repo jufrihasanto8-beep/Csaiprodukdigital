@@ -109,6 +109,9 @@
           <div class="hint">Kosong = pakai pesan contoh. Bisa pakai {nama}, {paket}, {total}.</div></div>
         <div class="form-group"><label for="f-knowledge">Product Knowledge (info lengkap untuk AI)</label>
           <textarea id="f-knowledge" rows="6" placeholder="Isi ebook, format, cara akses, FAQ..."></textarea></div>
+        <div class="form-group"><label for="f-sop-after">SOP setelah beli (after-sales)</label>
+          <textarea id="f-sop-after" rows="5" placeholder="Poin penting ebook, mulai dari bab / resep mana, tips biar hasilnya kerasa, pertanyaan yang sering muncul setelah beli + jawabannya..."></textarea>
+          <div class="hint">Begitu chat sudah closing, bot berhenti bahas transfer dan jadi pendamping: nanya ebooknya udah dibuka belum, bantu pilih bagian yang cocok, kasih tips, jawab kendala. Isian ini jadi pegangannya.</div></div>
       </div>
 
       <div class="tab-pane" id="tab-paket">
@@ -228,7 +231,7 @@
     $('f-auto').checked = prod.gratis_otomatis_ctwa !== false; $('f-pesan-gratis').value = prod.pesan_gratis || '';
     $('f-pengantar').value = prod.pesan_pengantar || '';
     $('f-qc').value = prod.qc_group_jid || ''; $('f-recap').value = prod.recap_group_jid || '';
-    $('f-knowledge').value = prod.product_knowledge || ''; $('f-persona').value = prod.persona_cs_nama || ''; $('f-gaya').value = prod.persona_cs_gaya || '';
+    $('f-knowledge').value = prod.product_knowledge || ''; $('f-sop-after').value = prod.sop_after_sales || ''; $('f-persona').value = prod.persona_cs_nama || ''; $('f-gaya').value = prod.persona_cs_gaya || '';
     $('f-provider').value = prod.ai_provider || ''; $('f-aikey').value = prod.ai_api_key || '';
     $('hapus').hidden = !prod.id || !isOwner(); $('hapus').dataset.yakin = ''; $('hapus').textContent = 'Hapus Produk';
     gambarPaket(); pindahTab('info');
@@ -343,7 +346,7 @@
       ebook_gratis: (gJudul || gLink || gPdfs.length) ? { judul: gJudul, link: gLink, pdfs: gPdfs } : null,
       gratis_otomatis_ctwa: $('f-auto').checked, pesan_gratis: $('f-pesan-gratis').value, pesan_pengantar: $('f-pengantar').value,
       qc_group_jid: $('f-qc').value.trim(), recap_group_jid: $('f-recap').value.trim(),
-      product_knowledge: $('f-knowledge').value, persona_cs_nama: $('f-persona').value.trim(), persona_cs_gaya: $('f-gaya').value.trim(),
+      product_knowledge: $('f-knowledge').value, sop_after_sales: $('f-sop-after').value, persona_cs_nama: $('f-persona').value.trim(), persona_cs_gaya: $('f-gaya').value.trim(),
       ai_provider: $('f-provider').value, ai_api_key: $('f-aikey').value,
     };
     try {

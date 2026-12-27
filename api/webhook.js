@@ -19,6 +19,7 @@ const { bacaPenanda, hapusPenanda } = require('./_lib/markers');
 const { linkAman, gratisSiap } = require('./_lib/paket');
 const { kirimTeks } = require('./_lib/send');
 const { kirimGratis } = require('./_lib/kirim-link');
+const { kirimUlangEbook, eskalasiKeCs, kirimUlangTerbaru, sisaKirimUlang } = require('./_lib/after-sales');
 const { ambilWorkspace, wsAktif } = require('./_lib/auth');
 const { prosesGambar } = require('./_lib/bukti-tf');
 
@@ -130,8 +131,8 @@ module.exports = async (req, res) => {
         patch.produk_pasti = true;
         await simpanPesan(conv.id, 'sistem', `Produk percakapan: ${dipilih.nama} (dari obrolan)`);
       } else {
-        // Tanpa produk yang jelas, tidak ada link order / ebook gratis
-        tanda.kirimGratis = false; tanda.linkOrder = false;
+        // Tanpa produk yang jelas, tidak ada link order / ebook gratis / kirim ulang
+        tanda.kirimGratis = false; tanda.linkOrder = false; tanda.kirimUlang = false;
       }
     }
 
@@ -165,9 +166,35 @@ module.exports = async (req, res) => {
         await simpanPesan(conv.id, 'sistem', '⚠️ Link order produk belum diisi di dashboard');
       }
     }
+    // Sudah beli, ebook hilang / tidak bisa dibuka → kirim ulang paket yang dibeli (maks 2x / 24 jam)
+    if (tanda.kirimUlang && state.order_terakhir_at && !tanda.eskalasi) {
+      if (sisaKirimUlang(state) > 0) {
+        try {
+          const r = await kirimUlangEbook({ W, product, conv, customer, sessionId, jid });
+          if (r.ok) {
+            patch.kirim_ulang = [...kirimUlangTerbaru(state), new Date().toISOString()];
+            await simpanPesan(conv.id, 'sistem', `Ebook ${r.paket} dikirim ulang otomatis (${r.terkirim} item${r.sisa ? `, ${r.sisa} PDF belum sempat, kirim lewat tombol Kirim Produk` : ''})`);
+          } else {
+            await simpanPesan(conv.id, 'sistem', `⚠️ Kirim ulang otomatis tidak bisa: ${r.alasan}. Kirim manual lewat tombol Kirim Produk.`);
+          }
+        } catch (e) {
+          console.error('[kirim-ulang] gagal:', e.message);
+          await simpanPesan(conv.id, 'sistem', `⚠️ Kirim ulang otomatis gagal: ${e.message}. Kirim manual lewat tombol Kirim Produk.`);
+        }
+      } else {
+        await simpanPesan(conv.id, 'sistem', '⚠️ Kirim ulang otomatis dilewati: sudah 2x dalam 24 jam. Cek manual.');
+      }
+    }
     if (tanda.batal) patch.is_cancelled = true;
     // Customer bilang sudah transfer → foto berikutnya diperlakukan sebagai bukti TF
     if (tanda.mintaBukti && !state.awaiting_qc) patch.minta_bukti_at = new Date().toISOString();
+
+    if (tanda.eskalasi) {
+      // Komplain / refund / minta admin → CS ambil alih, AI diam
+      await updateState(conv.id, patch);
+      await eskalasiKeCs({ W, product: pasti ? product : kandidat[0], conv, customer, sessionId, pesan: message });
+      return res.status(200).json({ ok: true, action: 'eskalasi', penanda: tanda, conv_baru: convBaru });
+    }
 
     await updateState(conv.id, patch, { status: conv.status === 'baru' ? 'aktif' : conv.status });
     return res.status(200).json({ ok: true, action: 'ai_reply', penanda: tanda, conv_baru: convBaru });
