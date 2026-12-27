@@ -52,6 +52,7 @@
 
 <script src="js/theme.js"></script>
 <script src="js/admin.js"></script>
+<script src="js/kirim-produk.js"></script>
 <script>
 {
   nav('pesanan.html');
@@ -92,7 +93,9 @@
           </div>
           <div><div class="tr-price">${rp(o.total)}</div><div class="tr-date">${tgl(o.created_at)}</div></div>
         </div>
-        ${ulang ? `<div style="margin-top:12px;display:flex;justify-content:flex-end"><button class="btn-primary" type="button" data-ulang="${esc(o.id)}">Kirim ulang link</button></div>` : ''}
+        ${ulang || o.conversation_id ? `<div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px">
+          ${o.conversation_id ? `<button class="btn btn-sm" type="button" data-manual="${esc(o.id)}" title="Pilih link / PDF yang mau dikirim">📤 Kirim manual</button>` : ''}
+          ${ulang ? `<button class="btn-primary" type="button" data-ulang="${esc(o.id)}">Kirim ulang link</button>` : ''}</div>` : ''}
       </div>`;
     }).join('') : '<div class="empty">Belum ada pesanan.</div>';
   }
@@ -103,6 +106,13 @@
   }
 
   $('list').addEventListener('click', async e => {
+    const m = e.target.closest('[data-manual]');
+    if (m) {
+      const o = data.orders.find(x => x.id === m.dataset.manual);
+      if (o) bukaKirimProduk(o.conversation_id, { nama: o.customer_nama || o.customer_phone, productId: o.product_id,
+        sumber: o.jenis === 'gratis' ? 'gratis' : 'paket', kode: o.paket_kode || o.paket_nama });
+      return;
+    }
     const b = e.target.closest('[data-ulang]'); if (!b) return;
     b.disabled = true; b.textContent = 'Mengirim...';
     try { const r = await api('/api/orders', { method: 'POST', body: { action: 'kirim-ulang', id: b.dataset.ulang } });
