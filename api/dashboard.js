@@ -26,6 +26,7 @@ const { kirimTeks } = require('./_lib/send');
 const { simpanPesan, riwayatAI } = require('./_lib/customer');
 const { resolveAI, callClaude } = require('./_lib/ai');
 const { buildPrompt } = require('./_lib/prompt');
+const { daftarRekening } = require('./_lib/rekening');
 const { hapusPenanda } = require('./_lib/markers');
 const fu = require('./followup');
 const { katalogKirim, kirimManual } = require('./_lib/kirim-manual');
@@ -196,7 +197,7 @@ module.exports = async (req, res) => {
       if (!ai.key) return res.status(400).json({ error: 'API key AI belum diisi' });
       const riwayat = await riwayatAI(conv.id);
       if (!riwayat.length) return res.status(400).json({ error: 'Belum ada pesan customer untuk dibalas' });
-      const prompt = buildPrompt(product, customer, conv)
+      const prompt = buildPrompt(product, customer, conv, { rekening: daftarRekening(s.workspace).length > 0 })
         + '\n\n[SISTEM] Kamu sedang membantu CS manusia. Tulis SATU saran balasan untuk pesan terakhir customer. Jangan tulis penanda apa pun dan jangan tulis link.';
       const jawaban = await callClaude(prompt, riwayat, AI_MODEL, ai.key, ai.base, ai.fallback);
       if (!jawaban) return res.status(502).json({ error: 'AI tidak menjawab, coba lagi' });

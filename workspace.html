@@ -5,10 +5,10 @@
 <link rel="icon" type="image/png" href="img/logo-adsy.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pengaturan · Botwa Digital</title>
-<link rel="stylesheet" href="css/style.css?v=20261227f">
-<link rel="stylesheet" href="css/botwa-ui.css?v=20261227f">
-<link rel="stylesheet" href="css/botwa-hal.css?v=20261227f">
-<link rel="stylesheet" href="css/botwa-digital.css?v=20261227f">
+<link rel="stylesheet" href="css/style.css?v=20261227g">
+<link rel="stylesheet" href="css/botwa-ui.css?v=20261227g">
+<link rel="stylesheet" href="css/botwa-hal.css?v=20261227g">
+<link rel="stylesheet" href="css/botwa-digital.css?v=20261227g">
 </head>
 <body>
 <script>if(localStorage.getItem('cs_theme')==='light')document.body.classList.add('light');</script>
@@ -30,6 +30,7 @@
       <a class="active" data-sec="akun" role="button" tabindex="0">👤 Akun</a>
       <a data-sec="wa" role="button" tabindex="0">📱 Connect WhatsApp</a>
       <a data-sec="secret" role="button" tabindex="0" data-owner hidden>🔑 Secret Order</a>
+      <a data-sec="rekening" role="button" tabindex="0" data-owner hidden>🏦 Rekening</a>
       <a data-sec="tim" role="button" tabindex="0" data-owner hidden>👥 Tim</a>
     </nav>
     <div class="settings-body">
@@ -85,6 +86,22 @@
       </div>
     </div>
       </div>
+      <div class="settings-section" id="sec-rekening">
+        <div class="section-title">🏦 Rekening Pembayaran</div>
+        <div class="section-desc">Rekening yang dikirim bot waktu customer mau bayar. Bot tidak pernah menulis nomor sendiri, sistem yang kirim persis seperti di sini.</div>
+    <div class="ws-card" id="card-rekening" hidden>
+      <div id="rek-list"></div>
+      <div class="rek-aksi">
+        <button class="btn" type="button" id="rek-tambah">+ Tambah rekening</button>
+        <button class="btn-primary" type="button" id="rek-simpan">Simpan</button>
+      </div>
+      <p class="hint" id="rek-kosong">Kalau kosong, bot bilang admin yang akan kirim rekening dan chat-nya masuk Eskalasi.</p>
+      <div class="rek-contoh" id="rek-contoh-wrap" hidden>
+        <div class="hint">Contoh pesan yang dikirim bot:</div>
+        <div class="rek-contoh-isi" id="rek-contoh"></div>
+      </div>
+    </div>
+      </div>
       <div class="settings-section" id="sec-tim">
         <div class="section-title">👥 Tim</div>
         <div class="section-desc">Tambah dan hapus akun CS.</div>
@@ -104,8 +121,8 @@
 </div>
 </div>
 
-<script src="js/theme.js?v=20261227f"></script>
-<script src="js/admin.js?v=20261227f"></script>
+<script src="js/theme.js?v=20261227g"></script>
+<script src="js/admin.js?v=20261227g"></script>
 <script>
 {
   nav('workspace.html');
@@ -120,6 +137,41 @@
       ${m.role === 'cs' ? `<button class="btn-danger" type="button" data-hapus="${esc(m.id)}" data-nama="${esc(m.nama)}">Hapus</button>` : ''}
     </div>`).join('');
   }
+
+  /* Rekening pembayaran */
+  function barisRek(r = {}) {
+    const d = document.createElement('div');
+    d.className = 'rek-row';
+    d.innerHTML = `<input class="rek-bank" maxlength="40" placeholder="Bank / e-wallet, mis. BCA" aria-label="Bank" value="${esc(r.bank || '')}">
+      <input class="rek-nomor" maxlength="40" inputmode="numeric" placeholder="Nomor rekening" aria-label="Nomor rekening" value="${esc(r.nomor || '')}">
+      <input class="rek-nama" maxlength="60" placeholder="Atas nama" aria-label="Atas nama" value="${esc(r.nama || '')}">
+      <button class="btn-danger" type="button" data-rek-hapus aria-label="Hapus rekening">✕</button>`;
+    return d;
+  }
+  function gambarRek(list, contoh) {
+    $('rek-list').innerHTML = '';
+    (list.length ? list : [{}]).forEach(r => $('rek-list').appendChild(barisRek(r)));
+    $('rek-contoh-wrap').hidden = !contoh; $('rek-contoh').textContent = contoh || '';
+    $('rek-kosong').hidden = !!list.length;
+  }
+  async function muatRekening() {
+    const r = await api('/api/akun?aksi=rekening');
+    gambarRek(r.rekening || [], r.contoh);
+  }
+  $('rek-tambah').onclick = () => {
+    if ($('rek-list').children.length >= 5) return toast('Maksimal 5 rekening', true);
+    $('rek-list').appendChild(barisRek());
+  };
+  $('rek-list').addEventListener('click', e => { if (e.target.closest('[data-rek-hapus]')) e.target.closest('.rek-row').remove(); });
+  $('rek-simpan').onclick = async () => {
+    const rekening = [...document.querySelectorAll('#rek-list .rek-row')].map(d => ({
+      bank: d.querySelector('.rek-bank').value, nomor: d.querySelector('.rek-nomor').value, nama: d.querySelector('.rek-nama').value }));
+    try {
+      const r = await api('/api/akun', { method: 'POST', body: { action: 'rekening-simpan', rekening } });
+      gambarRek(r.rekening, r.contoh);
+      toast(r.rekening.length ? `✅ ${r.rekening.length} rekening disimpan` : 'Rekening dikosongkan');
+    } catch (x) { toast(x.message, true); }
+  };
 
   function bukaSeksi(nama) {
     document.querySelectorAll('#set-nav [data-sec]').forEach(a => a.classList.toggle('active', a.dataset.sec === nama));
@@ -141,12 +193,12 @@
       return;
     }
     const w = SAYA.workspace;
-    $('card-info').hidden = $('card-wa').hidden = $('card-secret').hidden = $('card-tim').hidden = false;
+    $('card-info').hidden = $('card-wa').hidden = $('card-secret').hidden = $('card-tim').hidden = $('card-rekening').hidden = false;
     $('ws-nama').textContent = w.nama;
     $('ws-sub').textContent = `Login sebagai ${SAYA.user.email}${w.punya_secret_order ? ' · secret order sudah dibuat' : ' · secret order belum dibuat'}`;
     $('ws-status').textContent = LABEL[w.status] || w.status;
     $('ws-status').className = 'st-badge ' + w.status;
-    await Promise.all([muatTim(), muatWA()]);
+    await Promise.all([muatTim(), muatWA(), muatRekening()]);
   }
 
 
