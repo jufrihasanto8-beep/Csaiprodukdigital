@@ -8,11 +8,14 @@
  *  POST {action:'logout'}
  *  POST {action:'setup', admin_password, nama, email, password} → akun superadmin pertama (pakai env ADMIN_PASSWORD, sekali saja)
  *  POST {action:'ganti-password', lama, baru}
+ *  GET  ?aksi=rekening                               → rekening pembayaran workspace
+ *  POST {action:'rekening-simpan', rekening:[{bank, nomor, nama}]}  → simpan rekening (owner, maks 5)
  *  POST {action:'secret-order'}                      → buat secret order baru untuk workspace (owner), tampil sekali
  *  POST {action:'tim-tambah', nama, email, password} → tambah CS (owner)
  *  POST {action:'tim-hapus', user_id}                → hapus anggota (owner)
  */
 const { sbGet, sbPost, sbPatch, sbDelete, bacaBody } = require('./_lib/helpers');
+const { rapikanRekening, daftarRekening, pesanRekening } = require('./_lib/rekening');
 const A = require('./_lib/auth');
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -43,6 +46,11 @@ module.exports = async (req, res) => {
       if (aksi === 'me') {
         const s = await A.siapa(req);
         return res.status(200).json(s ? { login: true, ...A.profil(s) } : { login: false });
+      }
+      if (aksi === 'rekening') {
+        const s = await A.wajibLogin(req, res); if (!s) return;
+        const list = daftarRekening(s.workspace);
+        return res.status(200).json({ rekening: list, contoh: list.length ? pesanRekening(list) : null });
       }
       if (aksi === 'tim') {
         const s = await A.wajibLogin(req, res, { role: 'owner' }); if (!s) return;
@@ -130,6 +138,14 @@ module.exports = async (req, res) => {
       // keluarkan sesi lain, sesi ini tetap
       await sbDelete('sessions', `?user_id=eq.${s.user.id}&id=neq.${s.sesiId}`).catch(() => {});
       return res.status(200).json({ ok: true });
+    }
+
+    if (b.action === 'rekening-simpan') {
+      const s = await A.wajibLogin(req, res, { role: 'owner' }); if (!s) return;
+      const { list, salah } = rapikanRekening(b.rekening);
+      if (salah.length) return res.status(400).json({ error: salah.join('. ') });
+      await sbPatch('workspaces', `?id=eq.${s.workspace.id}`, { rekening: list });
+      return res.status(200).json({ ok: true, rekening: list, contoh: list.length ? pesanRekening(list) : null });
     }
 
     if (b.action === 'secret-order') {

@@ -317,3 +317,15 @@ body.light .cl-peringatan{color:#b91c1c}
   #msg-input{font-size:16px!important}
 }
 body.light #ld-modal .form-group textarea{background:#f8fafc;border-color:#e2e8f0;color:#0f172a}
+
+/* Pengaturan → Rekening */
+.rek-row{display:grid;grid-template-columns:1fr 1.3fr 1.3fr auto;gap:8px;margin-bottom:8px}
+.rek-row input{min-width:0}
+.rek-aksi{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.rek-contoh{margin-top:14px}
+.rek-contoh-isi{white-space:pre-wrap;font-size:13px;line-height:1.5;margin-top:6px;padding:12px 14px;border-radius:10px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.25)}
+body.light .rek-contoh-isi{background:#f0fdf4;border-color:#bbf7d0}
+@media(max-width:640px){.rek-row{grid-template-columns:1fr 1fr}.rek-row .rek-nomor{grid-column:1/-1;order:-1}.rek-row .rek-nama{grid-column:1/2}}
+.rek-row input{width:100%;font-size:13px;padding:9px 10px;background:#0d1117;border:1px solid rgba(255,255,255,.08);border-radius:8px;color:#e2e8f0;font-family:inherit;outline:none}
+.rek-row input:focus{border-color:rgba(59,130,246,.4)}
+body.light .rek-row input{background:#f8fafc;border-color:#e2e8f0;color:#0f172a}

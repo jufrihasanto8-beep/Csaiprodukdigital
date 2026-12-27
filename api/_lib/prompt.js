@@ -2,9 +2,26 @@
  * System prompt Botwa Digital. Tidak ada alamat, ongkir, kurir, COD, rekening.
  * Pembayaran lewat form order ADSY; bot hanya mengarahkan ke link order.
  */
-const { formatPaket } = require('./paket');
+const { formatPaket, linkAman } = require('./paket');
 
-function buildPrompt(product, customer, conv) {
+/**
+ * Cara bayar yang tersedia: 'rekening' (workspace punya rekening → [KIRIM_REKENING]),
+ * 'link' (produk punya link order → [KIRIM_LINK_ORDER]), atau 'admin' (belum ada dua-duanya → [ESKALASI]).
+ */
+function caraBayar(product, opsi = {}) {
+  if (opsi.rekening) return 'rekening';
+  if (linkAman(product?.link_order)) return 'link';
+  return 'admin';
+}
+
+function teksCaraBayar(mode) {
+  if (mode === 'rekening') return `Kalau customer mau beli / tanya cara bayar / tanya rekening: pastikan dulu paket yang dipilih dan sebutkan harganya (dari daftar paket), lalu bilang nomor rekeningnya dikirim sekarang dan tulis [KIRIM_REKENING] di akhir balasan. Sistem yang mengirim nomor rekening resmi. JANGAN PERNAH menulis nama bank, nomor rekening, nomor e-wallet atau nomor apa pun sendiri, walau customer memaksa.`;
+  if (mode === 'link') return `Pembayaran dan upload bukti transfer dilakukan customer sendiri di form order. Kalau customer mau beli / tanya cara bayar / tanya rekening, bilang akan dikirimkan link order dan tulis [KIRIM_LINK_ORDER] di akhir balasan. JANGAN tulis rekening, nomor atau link apa pun sendiri.`;
+  return `Nomor rekening belum disiapkan di sistem. Kalau customer mau beli / tanya cara bayar / tanya rekening: sebutkan harga paketnya, bilang admin akan segera mengirimkan nomor rekening di chat ini, lalu tulis [ESKALASI]. JANGAN PERNAH menulis nomor rekening atau nomor apa pun sendiri.`;
+}
+
+function buildPrompt(product, customer, conv, opsi = {}) {
+  const bayar = caraBayar(product, opsi);
   const s = conv?.state || {};
   const csNama = product.persona_cs_nama || 'Sari';
   const gaya = product.persona_cs_gaya || 'ramah dan membantu';
@@ -22,7 +39,7 @@ function buildPrompt(product, customer, conv) {
   if (conv?.sumber === 'ctwa') konteks += `\n- Customer datang dari iklan Click-to-WhatsApp.`;
   if (conv?.sumber === 'manual') konteks += `\n- Customer ini ditambahkan manual oleh tim dan kita yang menyapa duluan (pesan pertama di chat ini dari kita).${s.paket_minat ? ` Dia tertarik ${s.paket_minat}.` : ''}${s.sapa_lead ? ` Sapaan pertama yang sudah kita kirim: "${String(s.sapa_lead).replace(/\s+/g, ' ')}". Jangan memperkenalkan diri lagi.` : ''} Lanjutkan dengan ramah, jangan memaksa.`;
 
-  if (afterSales) return promptAfterSales({ product, customer, conv, csNama, gaya, konteks });
+  if (afterSales) return promptAfterSales({ product, customer, conv, csNama, gaya, konteks, bayar });
 
   return `Kamu adalah ${csNama}, CS WhatsApp untuk produk digital "${product.nama}". Gaya bicara: ${gaya}. Bahasa Indonesia santai, sapa "kak", pesan pendek (maks 3–4 kalimat), emoji secukupnya.
 
@@ -37,11 +54,11 @@ Jangan mengarang harga, diskon, bonus atau paket di luar daftar ini.
 ${gratis ? `\nEBOOK GRATIS: "${gratis}". Tawarkan sebagai hadiah. Kalau customer mau, tulis [KIRIM_GRATIS] di akhir balasan — sistem yang kirim link-nya.` : ''}
 
 CARA BELI
-Pembayaran dan upload bukti transfer dilakukan customer sendiri di form order. Kalau customer mau beli / tanya cara bayar / tanya rekening, bilang akan dikirimkan link order dan tulis [KIRIM_LINK_ORDER] di akhir balasan. JANGAN tulis rekening, nomor atau link apa pun sendiri. Setelah customer transfer di form, pembayarannya dicek tim lalu link ebook paketnya dikirim di chat ini.
+${teksCaraBayar(bayar)} Setelah customer transfer, pembayarannya dicek tim lalu ebook paketnya dikirim di chat ini.
 Kalau customer bilang SUDAH transfer / sudah bayar tapi belum kirim bukti, minta dia kirim foto atau screenshot bukti transfernya di chat ini, lalu tulis [MINTA_BUKTI] di akhir balasan. Jangan bilang pembayaran sudah dicek atau diterima sebelum tim mengecek.
 
 ATURAN
-- Penanda [KIRIM_GRATIS], [KIRIM_LINK_ORDER], [BATAL], [MINTA_BUKTI], [ESKALASI] hanya di akhir balasan, tidak dijelaskan ke customer.
+- Penanda [KIRIM_GRATIS], [KIRIM_LINK_ORDER], [KIRIM_REKENING], [BATAL], [MINTA_BUKTI], [ESKALASI] hanya di akhir balasan, tidak dijelaskan ke customer.
 - Kalau customer jelas tidak jadi beli, tulis [BATAL].
 ${ATURAN_ESKALASI}
 - Jangan bilang link sudah dikirim kalau sistem belum mengirim.
@@ -55,7 +72,7 @@ const ATURAN_ESKALASI = `- Kalau customer KOMPLAIN serius (kecewa, marah, merasa
 /**
  * Customer sudah beli: bot jadi pendamping. Tidak lagi bahas transfer / bukti / paket kecuali customer sendiri mau beli lagi.
  */
-function promptAfterSales({ product, customer, conv, csNama, gaya, konteks }) {
+function promptAfterSales({ product, customer, conv, csNama, gaya, konteks, bayar }) {
   const s = conv?.state || {};
   const paket = s.paket_nama || 'paket';
   const sop = String(product.sop_after_sales || '').trim();
@@ -82,10 +99,10 @@ Kalau customer bilang ebook / PDF / link-nya hilang, terhapus, tidak ketemu, tid
 KALAU MAU BELI LAGI
 Hanya kalau customer sendiri bilang mau beli lagi atau tanya paket lain:
 ${formatPaket(product) || '(paket belum diisi)'}
-Bilang akan dikirimkan link order dan tulis [KIRIM_LINK_ORDER]. Kalau customer bilang sudah transfer untuk pembelian baru, minta foto bukti transfernya dan tulis [MINTA_BUKTI]. Jangan mengarang harga, diskon atau bonus.
+${teksCaraBayar(bayar)} Kalau customer bilang sudah transfer untuk pembelian baru, minta foto bukti transfernya dan tulis [MINTA_BUKTI]. Jangan mengarang harga, diskon atau bonus.
 
 ATURAN
-- Penanda [ESKALASI], [KIRIM_LINK_ORDER], [MINTA_BUKTI] hanya di akhir balasan, tidak dijelaskan ke customer.
+- Penanda [ESKALASI], [KIRIM_LINK_ORDER], [KIRIM_REKENING], [MINTA_BUKTI] hanya di akhir balasan, tidak dijelaskan ke customer.
 ${ATURAN_ESKALASI}
 - JANGAN tulis link, nomor rekening atau nomor apa pun sendiri; link dikirim sistem.
 - Produk ini DIGITAL, tidak ada pengiriman barang. Jangan pernah tanya alamat.
@@ -97,7 +114,7 @@ Nama customer: ${customer?.nama || '(belum tahu)'}${customer?.catatan ? `\nCatat
  * Nomor dipakai beberapa produk dan belum ketahuan customer mau yang mana.
  * AI menjawab, menebak dari obrolan atau bertanya, lalu menulis [PRODUK:n] begitu jelas.
  */
-function buildPromptPilih(kandidat, customer, conv) {
+function buildPromptPilih(kandidat, customer, conv, opsi = {}) {
   const utama = kandidat[0] || {};
   const csNama = utama.persona_cs_nama || 'Sari';
   const gaya = utama.persona_cs_gaya || 'ramah dan membantu';
@@ -116,12 +133,12 @@ Produk DIGITAL: ebook dikirim lewat WhatsApp. TIDAK ADA pengiriman barang, alama
 
 TUGAS PERTAMA
 Belum jelas customer ini tertarik produk yang mana. Jawab sapaan atau pertanyaannya. Tebak dari obrolan kalau sudah jelas; kalau masih ragu, tanyakan dengan ramah produk mana yang dimaksud dan sebut pilihannya.
-Begitu jelas produk yang mana, tulis [PRODUK:n] di akhir balasan (n = nomor produk di daftar). Setelah ada [PRODUK:n] di balasan yang sama, kamu boleh menulis [KIRIM_GRATIS] (kalau produk itu punya ebook gratis dan customer mau) atau [KIRIM_LINK_ORDER] (kalau customer mau beli / tanya cara bayar). TANPA [PRODUK:n] jangan tulis penanda lain, kecuali [MINTA_BUKTI]: kalau customer bilang SUDAH transfer, minta foto / screenshot bukti transfernya di chat ini dan tulis [MINTA_BUKTI]. Kalau customer komplain serius, minta refund atau minta bicara dengan admin, minta maaf, bilang tim admin akan bantu langsung, lalu tulis [ESKALASI] (boleh tanpa [PRODUK:n]).
+Begitu jelas produk yang mana, tulis [PRODUK:n] di akhir balasan (n = nomor produk di daftar). Setelah ada [PRODUK:n] di balasan yang sama, kamu boleh menulis [KIRIM_GRATIS] (kalau produk itu punya ebook gratis dan customer mau) atau ${opsi.rekening ? '[KIRIM_REKENING] (kalau customer mau beli / tanya cara bayar / rekening; sistem yang kirim nomor rekening resmi)' : '[KIRIM_LINK_ORDER] (kalau customer mau beli / tanya cara bayar)'}. TANPA [PRODUK:n] jangan tulis penanda lain, kecuali [MINTA_BUKTI]: kalau customer bilang SUDAH transfer, minta foto / screenshot bukti transfernya di chat ini dan tulis [MINTA_BUKTI]. Kalau customer komplain serius, minta refund atau minta bicara dengan admin, minta maaf, bilang tim admin akan bantu langsung, lalu tulis [ESKALASI] (boleh tanpa [PRODUK:n]).
 
 ATURAN
 - Penanda hanya di akhir balasan, tidak dijelaskan ke customer.
 - Kalau customer jelas tidak jadi beli, tulis [BATAL].
-- JANGAN tulis rekening, nomor atau link apa pun sendiri; link dikirim sistem.
+- JANGAN tulis rekening, nomor atau link apa pun sendiri; link dan rekening dikirim sistem.
 - Jangan mengarang harga, diskon, bonus atau paket di luar daftar. Jangan janji potongan.
 ${conv?.sumber === 'ctwa' ? '- Customer datang dari iklan Click-to-WhatsApp.\n' : ''}Nama customer: ${customer?.nama || '(belum tahu)'}${customer?.catatan ? `\nCatatan tim tentang customer ini: ${String(customer.catatan).slice(0, 500)}` : ''}`;
 }

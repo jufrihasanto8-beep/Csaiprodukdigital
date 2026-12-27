@@ -20,6 +20,7 @@ const { linkAman, gratisSiap } = require('./_lib/paket');
 const { kirimTeks } = require('./_lib/send');
 const { kirimGratis } = require('./_lib/kirim-link');
 const { eskalasiKeCs } = require('./_lib/after-sales');
+const { daftarRekening, pesanRekening } = require('./_lib/rekening');
 const { ambilWorkspace, wsAktif } = require('./_lib/auth');
 const { prosesGambar } = require('./_lib/bukti-tf');
 
@@ -107,7 +108,8 @@ module.exports = async (req, res) => {
     // Lead CTWA pertama kali → link ebook gratis otomatis
     const gratisOtomatis = pasti && conv.sumber === 'ctwa' && product.gratis_otomatis_ctwa
       && gratisSiap(product) && !state.gratis_terkirim_at && !state.awaiting_qc;
-    let prompt = (pasti ? buildPrompt(product, customer, conv) : buildPromptPilih(kandidat, customer, conv)) + catatan;
+    const rekening = daftarRekening(ws);
+    let prompt = (pasti ? buildPrompt(product, customer, conv, { rekening: rekening.length > 0 }) : buildPromptPilih(kandidat, customer, conv, { rekening: rekening.length > 0 })) + catatan;
     if (gratisOtomatis) {
       prompt += `\n\n[SISTEM] Setelah balasanmu, sistem otomatis mengirim ebook gratis "${product.ebook_gratis.judul}". Sapa customer, bilang hadiahnya dikirim sekarang, lalu tanya mau jualan atau masak di rumah. Jangan tulis [KIRIM_GRATIS].`;
     }
@@ -132,7 +134,7 @@ module.exports = async (req, res) => {
         await simpanPesan(conv.id, 'sistem', `Produk percakapan: ${dipilih.nama} (dari obrolan)`);
       } else {
         // Tanpa produk yang jelas, tidak ada link order / ebook gratis
-        tanda.kirimGratis = false; tanda.linkOrder = false;
+        tanda.kirimGratis = false; tanda.linkOrder = false; tanda.kirimRekening = false;
       }
     }
 
@@ -164,6 +166,18 @@ module.exports = async (req, res) => {
         patch.link_order_at = new Date().toISOString();
       } else {
         await simpanPesan(conv.id, 'sistem', '⚠️ Link order produk belum diisi di dashboard');
+      }
+    }
+    // Rekening pembayaran dari Pengaturan (bukan tulisan AI) → setelah itu foto berikutnya dianggap bukti TF
+    if (tanda.kirimRekening && !state.awaiting_qc) {
+      if (rekening.length) {
+        const pesan = pesanRekening(rekening);
+        await kirimTeks(sessionId, jid, pesan);
+        await simpanPesan(conv.id, 'sistem', pesan);
+        patch.rekening_at = new Date().toISOString();
+        patch.minta_bukti_at = new Date().toISOString();
+      } else {
+        await simpanPesan(conv.id, 'sistem', '⚠️ Rekening pembayaran belum diisi di Pengaturan, kirim manual ke customer');
       }
     }
     if (tanda.batal) patch.is_cancelled = true;
