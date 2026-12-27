@@ -5,9 +5,10 @@
 <link rel="icon" type="image/png" href="img/logo-adsy.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Closing · Botwa Digital</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/botwa-ui.css">
-<link rel="stylesheet" href="css/dash.css">
+<link rel="stylesheet" href="css/botwa-hal.css">
 <link rel="stylesheet" href="css/botwa-digital.css">
 </head>
 <body>
@@ -16,55 +17,148 @@
 <div class="app-layout">
 <div id="sidebar"></div>
 <div class="main-content">
-  <div class="ph">
-    <div class="ph-left"><h1>📈 Closing</h1><p>Order berbayar yang sudah di-ACC</p></div>
-    <div class="ph-right"><select class="ctrl2" id="hari" aria-label="Periode"><option value="1">Hari ini</option><option value="7">7 hari</option><option value="14">14 hari</option><option value="30" selected>30 hari</option><option value="90">90 hari</option></select><button class="icon-btn2" type="button" id="refresh">↻ Refresh</button><button class="icon-btn2" type="button" id="theme-btn" onclick="toggleTheme()" title="Ganti tema">🌙</button></div>
+  <div class="top-bar">
+    <div>
+      <div class="page-title">Closing</div>
+      <div class="live-dot" style="margin-top:2px" id="sub">Order berbayar yang sudah di-ACC</div>
+    </div>
+    <div id="drp-root"></div>
+    <button class="btn-export" type="button" id="export">⬇ Export CSV</button>
+    <button class="theme-btn" type="button" id="theme-btn" onclick="toggleTheme()" title="Ganti tema">🌙</button>
   </div>
-  <div id="banner-slot"></div>
-  <div class="stat-row">
-    <div class="sc green"><div class="sc-icon green">🏆</div><div class="sc-body"><div class="sc-label">Closing</div><div class="sc-num" id="st-closing">0</div><div class="sc-sub" id="st-closing-sub">order ACC</div></div></div><div class="sc yellow"><div class="sc-icon yellow">💰</div><div class="sc-body"><div class="sc-label">Omset</div><div class="sc-num" id="st-omset">0</div><div class="sc-sub" id="st-omset-sub">total transfer ACC</div></div></div><div class="sc blue"><div class="sc-icon blue">👤</div><div class="sc-body"><div class="sc-label">Pembeli Unik</div><div class="sc-num" id="st-pembeli">0</div><div class="sc-sub" id="st-pembeli-sub">nomor WA berbeda</div></div></div><div class="sc purple"><div class="sc-icon purple">🧮</div><div class="sc-body"><div class="sc-label">Rata-rata</div><div class="sc-num" id="st-rata">0</div><div class="sc-sub" id="st-rata-sub">per order</div></div></div>
-  </div>
-  <div class="tc">
-    <div class="tc-hdr"><div class="tc-hdr-left"><div class="tc-hdr-icon">📈</div><div><div class="tc-hdr-title">Order closing (sudah ACC)</div><div class="tc-hdr-sub" id="sub">—</div></div></div><a class="btn-console" href="qc.html">QC Transfer ↗</a></div>
-    <div class="tc-toolbar"><div class="search2"><span style="color:var(--text-2);font-size:13px">🔍</span><input type="text" id="cari" placeholder="Cari nama, nomor, paket..." aria-label="Cari closing"></div></div>
-    <div class="tc-wrap"><table><thead><tr><th>Pelanggan</th><th>Produk & Paket</th><th>Total</th><th>ACC</th><th>Link</th><th>Aksi</th></tr></thead><tbody id="tb"></tbody></table></div>
+
+  <div class="scroll-content">
+    <div id="banner-slot" style="padding:12px 24px 0"></div>
+    <div class="stat-section">
+      <div class="oc"><div class="oc-icon">📥</div><div class="oc-label">Total Lead</div><div class="oc-val" id="s-lead">—</div><div class="oc-sub" id="s-lead-sub">— per hari</div></div>
+      <div class="oc"><div class="oc-icon">🛒</div><div class="oc-label">Total Closing</div><div class="oc-val" id="s-closing">—</div><div class="oc-sub" id="s-closing-sub">order ACC</div></div>
+      <div class="oc"><div class="oc-icon">🎯</div><div class="oc-label">Closing Rate</div><div class="oc-val green" id="s-rate">—</div><div class="oc-sub">closing ÷ lead</div></div>
+      <div class="oc"><div class="oc-icon">💰</div><div class="oc-label">Nilai Closing</div><div class="oc-val green" id="s-omset">—</div><div class="oc-sub">total transfer ACC</div></div>
+      <div class="oc"><div class="oc-icon">👥</div><div class="oc-label">Pembeli</div><div class="oc-val" id="s-pembeli">—</div><div class="oc-sub">nomor WA unik</div></div>
+    </div>
+    <div class="stat-row2">
+      <div class="oc"><div class="oc-icon">📘</div><div class="oc-label">Link / PDF Terkirim</div><div class="oc-val green" id="s-kirim">0</div><div class="oc-sub" id="s-kirim-sub">dari 0 order</div></div>
+      <div class="oc"><div class="oc-icon">⏳</div><div class="oc-label">Belum Terkirim</div><div class="oc-val" id="s-belum">0</div><div class="oc-sub">dicoba ulang otomatis</div></div>
+      <div class="oc"><div class="oc-icon">📊</div><div class="oc-label">Rata-rata Order</div><div class="oc-val green" id="s-rata">—</div></div>
+      <div class="oc"><div class="oc-icon">🧾</div><div class="oc-label">Menunggu QC</div><div class="oc-val" id="s-qc">0</div><div class="oc-sub"><a class="lnk" href="qc.html">Buka QC Transfer ↗</a></div></div>
+    </div>
+
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-title">Status kirim ebook</div>
+        <div class="donut-wrap">
+          <canvas class="donut-canvas" id="donut-chart" aria-label="Status kirim ebook" role="img"></canvas>
+          <div class="donut-legend">
+            <div class="dl-item"><div class="dl-dot" style="background:#22c55e"></div><div class="dl-label">Terkirim</div><div class="dl-val" id="leg-ok">0%</div></div>
+            <div class="dl-item"><div class="dl-dot" style="background:#f59e0b"></div><div class="dl-label">Belum</div><div class="dl-val" id="leg-belum">0%</div></div>
+            <div class="dl-item"><div class="dl-dot" style="background:#ef4444"></div><div class="dl-label">Gagal</div><div class="dl-val" id="leg-gagal">0%</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Top Paket</div>
+        <canvas id="bar-chart" height="80" aria-label="Paket paling laris" role="img"></canvas>
+      </div>
+    </div>
+
+    <div class="tbl-search"><span>🔍</span><input type="text" id="cari" placeholder="Cari nama, nomor, paket, ID order..." aria-label="Cari closing"></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Pelanggan</th><th>Produk & Paket</th><th>Nilai</th><th>Waktu Closing</th><th>Ebook</th><th></th></tr></thead>
+        <tbody id="tb"><tr><td colspan="6" class="empty-cell">Memuat data...</td></tr></tbody>
+      </table>
+    </div>
   </div>
 </div>
 </div>
 <script src="js/theme.js"></script>
 <script src="js/admin.js"></script>
+<script src="js/drp.js"></script>
 <script>
 {
   nav('closing.html');
   const $ = id => document.getElementById(id);
   const telp = n => { const s = String(n || ''); return s.startsWith('62') ? '0' + s.slice(2) : s || '—'; };
-  const custCell = (nama, wa, sub) => `<div class="cust-cell"><div class="c-av" style="background:${warnaAvatar(nama || wa)}">${esc(inisial(nama || wa))}</div><div><div class="c-name">${esc(nama || telp(wa))}</div><div class="c-role">${esc(sub || telp(wa))}</div></div></div>`;
+  const STATUS = { terkirim: ['ok', 'Terkirim'], gagal: ['no', 'Gagal'], belum: ['warn', 'Belum'] };
+  const grafik = {};
   let rows = [];
+
   function gambar() {
     const q = $('cari').value.trim().toLowerCase();
     const list = rows.filter(o => !q || [o.customer_nama, o.customer_phone, o.paket_nama, o.product_nama, o.orderadsy_id].some(v => String(v || '').toLowerCase().includes(q)));
-    $('tb').innerHTML = list.length ? list.map(o => `<tr>
-      <td>${custCell(o.customer_nama, o.customer_phone, telp(o.customer_phone))}</td>
-      <td><div class="c-name">${esc(o.paket_nama || '-')}</div><div class="c-role">${esc(o.product_nama || '')}${o.orderadsy_id ? ' · ' + esc(o.orderadsy_id) : ''}</div></td>
-      <td class="num-cell">${rp(o.total)}</td>
-      <td class="muted-cell">${esc(tgl(o.qc_at))}</td>
-      <td><span class="bdg ${o.status_kirim === 'terkirim' ? 'bdg-aktif' : 'bdg-eskal'}">${o.status_kirim === 'terkirim' ? 'Terkirim' : o.status_kirim === 'gagal' ? 'Gagal' : 'Belum'}</span></td>
-      <td>${o.conv_id ? `<a class="btn-buka" href="percakapan.html?id=${encodeURIComponent(o.conv_id)}">Buka chat</a>` : ''}</td></tr>`).join('')
-      : '<tr><td colspan="6" class="empty-cell"><div class="e-icon">🏆</div><p>Belum ada closing di periode ini.</p></td></tr>';
+    $('tb').innerHTML = list.length ? list.map(o => {
+      const [k, t] = STATUS[o.status_kirim] || STATUS.belum;
+      const nama = o.customer_nama || telp(o.customer_phone);
+      return `<tr>
+        <td><div class="cust"><div class="c-av" style="background:${warnaAvatar(nama)}">${esc(inisial(nama))}</div><div><div class="c-nm">${esc(nama)}</div><div class="c-sub">${esc(telp(o.customer_phone))}</div></div></div></td>
+        <td><div class="c-nm">${esc(o.paket_nama || '-')}</div><div class="c-sub">${esc(o.product_nama || '')}${o.orderadsy_id ? ' · ' + esc(o.orderadsy_id) : ''}</div></td>
+        <td style="font-weight:700">${rp(o.total)}</td>
+        <td class="c-sub">${esc(tgl(o.qc_at))}</td>
+        <td><span class="obdg ${k}">${t}</span></td>
+        <td>${o.conv_id ? `<a class="lnk" href="percakapan.html?id=${encodeURIComponent(o.conv_id)}">Buka chat</a>` : ''}</td></tr>`;
+    }).join('') : `<tr><td colspan="6" class="empty-cell">${rows.length ? 'Tidak ada yang cocok dengan pencarian.' : 'Belum ada closing di periode ini.'}</td></tr>`;
   }
+
+  function donut(ok, belum, gagal) {
+    const total = ok + belum + gagal;
+    const pct = v => total ? Math.round(v / total * 100) + '%' : '0%';
+    $('leg-ok').textContent = pct(ok); $('leg-belum').textContent = pct(belum); $('leg-gagal').textContent = pct(gagal);
+    if (!window.Chart) return;
+    grafik.donut?.destroy();
+    grafik.donut = new Chart($('donut-chart'), {
+      type: 'doughnut',
+      data: { labels: ['Terkirim', 'Belum', 'Gagal'], datasets: [{ data: total ? [ok, belum, gagal] : [1, 0, 0], backgroundColor: total ? ['#22c55e', '#f59e0b', '#ef4444'] : ['rgba(148,163,184,.2)'], borderWidth: 0 }] },
+      options: { cutout: '70%', plugins: { legend: { display: false }, tooltip: { enabled: !!total } } },
+    });
+  }
+
+  function topPaket() {
+    const per = {};
+    rows.forEach(o => { const k = o.paket_nama || '-'; per[k] = (per[k] || 0) + 1; });
+    const top = Object.entries(per).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    if (!window.Chart) return;
+    grafik.bar?.destroy();
+    const gelap = !document.body.classList.contains('light');
+    const tick = gelap ? '#475569' : '#94a3b8';
+    grafik.bar = new Chart($('bar-chart'), {
+      type: 'bar',
+      data: { labels: top.map(t => t[0]), datasets: [{ data: top.map(t => t[1]), backgroundColor: 'rgba(59,130,246,.8)', borderRadius: 5, borderSkipped: false }] },
+      options: { indexAxis: 'y', plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.raw} closing` } } },
+        scales: { x: { beginAtZero: true, ticks: { stepSize: 1, color: tick }, grid: { color: gelap ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.06)' } }, y: { grid: { display: false }, ticks: { color: tick } } } },
+    });
+  }
+
+  const drp = pasangDRP('drp-root', { hari: 7, onTerapkan: () => muat().catch(e => toast(e.message, true)) });
+
   async function muat() {
-    const d = await api('/api/dashboard?aksi=closing&' + qsDasar(rentangHari(+$('hari').value)));
+    const [d, s] = await Promise.all([api('/api/dashboard?aksi=closing&' + drp.qs()), api('/api/dashboard?aksi=stats&' + drp.qs())]);
     rows = d.items;
-    const r = d.ringkasan;
-    $('st-closing').textContent = r.closing; $('st-omset').textContent = rp(r.omset); $('st-omset').style.fontSize = '20px';
-    $('st-pembeli').textContent = r.pembeli; $('st-rata').textContent = rp(r.rata2); $('st-rata').style.fontSize = '20px';
-    $('st-closing-sub').textContent = `${r.terkirim} link terkirim`;
-    $('sub').textContent = `${r.closing} order · ${rp(r.omset)}`;
+    const r = d.ringkasan, hari = s.per_hari.length || 1;
+    const belum = rows.filter(o => o.status_kirim === 'belum').length, gagal = rows.filter(o => o.status_kirim === 'gagal').length;
+    $('s-lead').textContent = s.lead; $('s-lead-sub').textContent = `${(s.lead / hari).toFixed(1).replace('.0', '')} per hari`;
+    $('s-closing').textContent = r.closing; $('s-closing-sub').textContent = `${(r.closing / hari).toFixed(1).replace('.0', '')} per hari`;
+    $('s-rate').textContent = s.closing_rate + '%';
+    $('s-omset').textContent = rp(r.omset); $('s-pembeli').textContent = r.pembeli;
+    $('s-kirim').textContent = r.terkirim; $('s-kirim-sub').textContent = `dari ${r.closing} order`;
+    $('s-belum').textContent = belum + gagal; $('s-rata').textContent = rp(r.rata2); $('s-qc').textContent = s.menunggu_qc;
+    $('sub').textContent = `${drp.rentang().label} · ${r.closing} order · ${rp(r.omset)}`;
+    donut(r.terkirim, belum, gagal);
+    topPaket();
     gambar();
   }
-  $('hari').onchange = () => muat().catch(e => toast(e.message, true));
+
+  $('export').onclick = () => {
+    if (!rows.length) return toast('Belum ada data untuk diexport', true);
+    const sel = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = [['Nama', 'Nomor WA', 'Produk', 'Paket', 'ID Order ADSY', 'Total', 'Waktu ACC', 'Status kirim'].map(sel).join(',')]
+      .concat(rows.map(o => [o.customer_nama, o.customer_phone, o.product_nama, o.paket_nama, o.orderadsy_id, o.total, o.qc_at, o.status_kirim].map(sel).join(','))).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `closing-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
   $('cari').oninput = gambar;
-  $('refresh').onclick = () => muat().catch(e => toast(e.message, true));
   window.addEventListener('produkGanti', () => muat().catch(e => toast(e.message, true)));
   mulai(muat);
 }

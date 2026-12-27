@@ -181,6 +181,11 @@ function gambarBanner() {
 function tampilTerkunci(me) {
   const suspend = me.workspace.status === 'suspend';
   document.title = (suspend ? 'Workspace dinonaktifkan' : 'Menunggu persetujuan') + ' · Botwa Digital';
+  // Gaya halaman login (Percakapan memakai CSS sendiri yang tidak punya gaya tombol & kartu login)
+  document.querySelectorAll('link[rel="stylesheet"]').forEach(l => l.remove());
+  for (const href of ['css/style.css', 'css/botwa-ui.css', 'css/botwa-digital.css']) {
+    document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="${href}">`);
+  }
   document.body.innerHTML = `<div id="login-screen"><div class="login-wrap"><div class="login-card" style="text-align:center">
     <div class="logo-area" style="margin-bottom:18px"><img src="img/logo-adsy.png" class="logo-icon" alt=""><h1>${suspend ? 'Workspace dinonaktifkan' : 'Menunggu persetujuan admin'}</h1></div>
     <p style="font-size:14px;color:var(--text-2);line-height:1.6;margin-bottom:8px">${suspend

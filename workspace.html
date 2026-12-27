@@ -7,6 +7,7 @@
 <title>Pengaturan · Botwa Digital</title>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/botwa-ui.css">
+<link rel="stylesheet" href="css/botwa-hal.css">
 <link rel="stylesheet" href="css/botwa-digital.css">
 </head>
 <body>
@@ -19,49 +20,26 @@
   <div class="page-header">
     <div>
       <h1 id="judul">⚙️ Pengaturan</h1>
-      <p id="sub">Status workspace, nomor WhatsApp, secret order, anggota tim dan password</p>
+      <p id="sub">Kelola akun, koneksi WhatsApp dan tim</p>
     </div>
     <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" title="Ganti tema">🌙</button>
   </div>
 
-  <div class="page-body">
+  <div class="settings-layout">
+    <nav class="settings-nav" id="set-nav" aria-label="Menu pengaturan">
+      <a class="active" data-sec="akun" role="button" tabindex="0">👤 Akun</a>
+      <a data-sec="wa" role="button" tabindex="0">📱 Connect WhatsApp</a>
+      <a data-sec="secret" role="button" tabindex="0" data-owner hidden>🔑 Secret Order</a>
+      <a data-sec="tim" role="button" tabindex="0" data-owner hidden>👥 Tim</a>
+    </nav>
+    <div class="settings-body">
+      <div id="banner-slot"></div>
+      <div class="settings-section active" id="sec-akun">
+        <div class="section-title">👤 Akun</div>
+        <div class="section-desc">Info workspace dan password login kamu.</div>
     <div class="ws-card" id="card-info" hidden>
       <h3>Workspace</h3>
       <div class="ws-row"><div class="grow"><div class="ws-nama" id="ws-nama"></div><div class="ws-sub" id="ws-sub"></div></div><span class="st-badge" id="ws-status"></span></div>
-    </div>
-
-    <div class="ws-card" id="card-wa" hidden>
-      <h3>Hubungkan WA</h3>
-      <p class="section-desc">Satu produk = satu nomor WhatsApp. Klik Hubungkan WA, lalu scan QR dari HP: WhatsApp → Perangkat tertaut → Tautkan perangkat. Chat yang masuk ke nomor itu dijawab CS AI produknya.</p>
-      <div id="wa-peringatan" class="hint" hidden></div>
-      <div id="wa-list"><div class="hint">Memuat status WA...</div></div>
-      <div class="wa-qr-area" id="wa-qr-area" hidden>
-        <div class="wa-qr-judul">Scan QR untuk <b id="wa-qr-prod"></b></div>
-        <div class="wa-qr-box" id="wa-qr-box"></div>
-        <div class="wa-qr-aksi"><button class="btn" type="button" id="wa-qr-tutup">Batal</button></div>
-      </div>
-    </div>
-
-    <div class="ws-card" id="card-secret" hidden>
-      <h3>Secret Order</h3>
-      <p class="section-desc">Dipakai server form order kamu untuk mengirim order berbayar ke <code>POST /api/order-masuk</code> (header <code>x-orderadsy-secret</code>). Secret hanya tampil sekali. Bikin baru = secret lama langsung tidak berlaku.</p>
-      <button class="btn-primary" type="button" id="buat-secret">Bikin Secret Baru</button>
-      <div id="secret-hasil" hidden>
-        <div class="secret-box" id="secret-teks"></div>
-        <div class="hint">Salin dan simpan di env server order kamu sekarang. Setelah halaman ditutup, secret ini tidak bisa dilihat lagi.</div>
-      </div>
-    </div>
-
-    <div class="ws-card" id="card-tim" hidden>
-      <h3>Tim</h3>
-      <p class="section-desc">CS bisa melihat produk, QC transfer dan pesanan. Hanya owner yang bisa mengubah produk, tim dan secret.</p>
-      <div id="tim-list"></div>
-      <form class="inline-form" id="tim-form" autocomplete="off" style="margin-top:12px">
-        <div><label class="hint" for="t-nama">Nama CS</label><input id="t-nama" required placeholder="Nama"></div>
-        <div><label class="hint" for="t-email">Email login</label><input id="t-email" type="email" required placeholder="cs@bisnis.com"></div>
-        <div><label class="hint" for="t-pw">Password awal</label><input id="t-pw" type="password" minlength="8" required autocomplete="new-password" placeholder="Minimal 8 karakter"></div>
-        <button class="btn-primary" type="submit">+ Tambah CS</button>
-      </form>
     </div>
 
     <div class="ws-card">
@@ -72,6 +50,48 @@
         <div><label class="hint" for="pw-baru2">Ulangi password baru</label><input id="pw-baru2" type="password" minlength="8" required autocomplete="new-password"></div>
         <button class="btn-primary" type="submit">Simpan</button>
       </form>
+    </div>
+      </div>
+      <div class="settings-section" id="sec-wa">
+        <div class="section-title">📱 Connect WhatsApp</div>
+        <div class="section-desc">Hubungkan nomor WhatsApp untuk tiap produk.</div>
+    <div class="ws-card" id="card-wa" hidden>
+      <p class="section-desc">Satu produk = satu nomor WhatsApp. Klik Hubungkan WA, lalu scan QR dari HP: WhatsApp → Perangkat tertaut → Tautkan perangkat. Chat yang masuk ke nomor itu dijawab CS AI produknya.</p>
+      <div id="wa-peringatan" class="hint" hidden></div>
+      <div id="wa-list"><div class="hint">Memuat status WA...</div></div>
+      <div class="wa-qr-area" id="wa-qr-area" hidden>
+        <div class="wa-qr-judul">Scan QR untuk <b id="wa-qr-prod"></b></div>
+        <div class="wa-qr-box" id="wa-qr-box"></div>
+        <div class="wa-qr-aksi"><button class="btn" type="button" id="wa-qr-tutup">Batal</button></div>
+      </div>
+    </div>
+      </div>
+      <div class="settings-section" id="sec-secret">
+        <div class="section-title">🔑 Secret Order</div>
+        <div class="section-desc">Kunci untuk server form order yang mengirim order berbayar ke dashboard ini.</div>
+    <div class="ws-card" id="card-secret" hidden>
+      <p class="section-desc">Dipakai server form order kamu untuk mengirim order berbayar ke <code>POST /api/order-masuk</code> (header <code>x-orderadsy-secret</code>). Secret hanya tampil sekali. Bikin baru = secret lama langsung tidak berlaku.</p>
+      <button class="btn-primary" type="button" id="buat-secret">Bikin Secret Baru</button>
+      <div id="secret-hasil" hidden>
+        <div class="secret-box" id="secret-teks"></div>
+        <div class="hint">Salin dan simpan di env server order kamu sekarang. Setelah halaman ditutup, secret ini tidak bisa dilihat lagi.</div>
+      </div>
+    </div>
+      </div>
+      <div class="settings-section" id="sec-tim">
+        <div class="section-title">👥 Tim</div>
+        <div class="section-desc">Tambah dan hapus akun CS.</div>
+    <div class="ws-card" id="card-tim" hidden>
+      <p class="section-desc">CS bisa melihat produk, QC transfer dan pesanan. Hanya owner yang bisa mengubah produk, tim dan secret.</p>
+      <div id="tim-list"></div>
+      <form class="inline-form" id="tim-form" autocomplete="off" style="margin-top:12px">
+        <div><label class="hint" for="t-nama">Nama CS</label><input id="t-nama" required placeholder="Nama"></div>
+        <div><label class="hint" for="t-email">Email login</label><input id="t-email" type="email" required placeholder="cs@bisnis.com"></div>
+        <div><label class="hint" for="t-pw">Password awal</label><input id="t-pw" type="password" minlength="8" required autocomplete="new-password" placeholder="Minimal 8 karakter"></div>
+        <button class="btn-primary" type="submit">+ Tambah CS</button>
+      </form>
+    </div>
+      </div>
     </div>
   </div>
 </div>
@@ -94,10 +114,21 @@
     </div>`).join('');
   }
 
+  function bukaSeksi(nama) {
+    document.querySelectorAll('#set-nav [data-sec]').forEach(a => a.classList.toggle('active', a.dataset.sec === nama));
+    document.querySelectorAll('.settings-section').forEach(x => x.classList.toggle('active', x.id === 'sec-' + nama));
+    if (location.hash !== '#' + nama) history.replaceState(null, '', '#' + nama);
+  }
+  $('set-nav').addEventListener('click', e => { const a = e.target.closest('[data-sec]'); if (a) bukaSeksi(a.dataset.sec); });
+  $('set-nav').addEventListener('keydown', e => { const a = e.target.closest('[data-sec]'); if (a && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); bukaSeksi(a.dataset.sec); } });
+
   async function muat() {
+    document.querySelectorAll('#set-nav [data-owner]').forEach(a => { a.hidden = !isOwner(); });
+    const awal = location.hash.slice(1);
+    if (document.querySelector(`#set-nav [data-sec="${CSS.escape(awal)}"]:not([hidden])`)) bukaSeksi(awal);
     if (!isOwner()) {
       $('judul').textContent = '👤 Akun Saya';
-      $('sub').textContent = 'Status nomor WhatsApp dan ganti password akunmu';
+      $('sub').textContent = 'Status nomor WhatsApp dan password akunmu';
       $('card-wa').hidden = false;
       await muatWA();
       return;
