@@ -34,7 +34,7 @@ function dbPalsu() {
     products: [PRODUK_ADSY()],
     customers: [], conversations: [], conv_messages: [], orders: [], followup_log: [],
   };
-  let n = 0, aiJawab = [], vpsMati = false;
+  let n = 0, aiJawab = [], vpsMati = false, dokMati = false;
   const kirim = [], aiPrompt = [];
   const gateway = { sesi: {}, log: [] };
   const ambil = (row, k) => k.includes('->>') ? row[k.split('->>')[0]]?.[k.split('->>')[1]] : row[k];
@@ -55,7 +55,11 @@ function dbPalsu() {
     const ok = (b, status = 200) => ({ ok: status < 300, status, json: async () => b, text: async () => (typeof b === 'string' ? b : JSON.stringify(b)) });
     if (u.host === 'api.anthropic.com') { const b = JSON.parse(opt.body); aiPrompt.push(b.system); return ok({ content: [{ type: 'text', text: aiJawab.shift() || 'Halo kak' }] }); }
     if (u.host === 'vps.test') {
-      if (u.pathname === '/send') { if (vpsMati) return ok('Session tidak aktif', 500); kirim.push(JSON.parse(opt.body)); return ok({ ok: true }); }
+      if (u.pathname === '/send') {
+        const b = JSON.parse(opt.body);
+        if (vpsMati || (dokMati && b.document_url)) return ok('Session tidak aktif', 500);
+        kirim.push(b); return ok({ ok: true });
+      }
       // Gateway palsu: cek secret seperti VPS (GET lewat header, POST lewat body)
       const secret = opt.method === 'POST' ? JSON.parse(opt.body).secret : opt.headers?.['x-gateway-secret'];
       gateway.log.push({ path: u.pathname, method: opt.method || 'GET', query: u.search, body: opt.body ? JSON.parse(opt.body) : null });
@@ -95,7 +99,7 @@ function dbPalsu() {
     const lim = qs.find(q => q[0] === 'limit'); if (lim) m = m.slice(0, +lim[1]);
     return ok(m);
   };
-  return { db, kirim, aiPrompt, gateway, setAI: (...j) => { aiJawab = j; }, setVPS: mati => { vpsMati = mati; } };
+  return { db, kirim, aiPrompt, gateway, setAI: (...j) => { aiJawab = j; }, setVPS: mati => { vpsMati = mati; }, setDok: mati => { dokMati = mati; } };
 }
 
 /* Panggil handler Vercel; cookie dari Set-Cookie dikembalikan sebagai .cookie */
