@@ -34,11 +34,6 @@ body.light .pk-tbl th{border-color:#e2e8f0}
 .app-layout{padding-left:0!important}
 #sidebar{position:relative!important;left:auto!important;top:auto!important;z-index:auto!important}
 @media(max-width:800px){
-  .app-layout{flex-direction:column;height:auto;overflow:visible}
-  #sidebar{width:100%;min-width:0;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center}
-  #sidebar .sb-nav{display:flex;gap:4px;padding:6px;flex:1 1 100%;overflow-x:auto}
-  #sidebar .sb-section,#sidebar .sb-user{display:none}
-  .main-content{overflow:visible}
   .form-row{grid-template-columns:1fr}
   .page-body{padding:14px}
 }
@@ -189,3 +184,76 @@ body.light .pdf-lbl{color:#475569}
 .kp-grup{margin:10px 0 4px 4px}
 .kp-grup-judul{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px}
 .kp-item{display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 0 4px 24px;cursor:pointer}
+
+/* ══════════════════════════════════════════════════════════════
+   Tampilan HP (≤ 800px): bar atas + menu laci, isi satu kolom
+   ══════════════════════════════════════════════════════════════ */
+#m-bar,#sb-backdrop{display:none}
+@media(max-width:800px){
+  html,body{height:auto;min-height:100%}
+  body{display:block!important;overflow:auto!important;padding-top:52px}
+  /* Bar atas */
+  #m-bar{display:flex;align-items:center;gap:10px;position:fixed;top:0;left:0;right:0;height:52px;padding:0 10px;z-index:1100;
+    background:#161b22;border-bottom:1px solid rgba(255,255,255,.08)}
+  body.light #m-bar{background:#fff;border-bottom-color:#e2e8f0}
+  #m-menu{width:40px;height:40px;border-radius:10px;border:1px solid rgba(148,163,184,.25);background:transparent;color:inherit;font-size:20px;cursor:pointer;flex-shrink:0}
+  .m-judul{font-weight:700;font-size:15px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .m-ws{font-size:11px;color:#94a3b8;max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* Menu jadi laci dari kiri */
+  body #sidebar{position:fixed!important;top:0!important;left:0!important;bottom:0;width:270px!important;min-width:0!important;height:100%!important;
+    z-index:1200!important;transform:translateX(-105%);transition:transform .22s ease;overflow-y:auto;flex-direction:column!important;box-shadow:0 0 30px rgba(0,0,0,.4)}
+  body.sb-open #sidebar{transform:none}
+  body.sb-open{overflow:hidden!important}
+  #sb-backdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1150}
+  #sb-backdrop[hidden]{display:none!important}
+  #sidebar .sb-item{padding:12px 14px;font-size:14px}
+  .prod-sw-dropdown{z-index:1300!important}
+  /* Isi halaman satu kolom, ikut scroll halaman */
+  .app-layout{display:block!important;height:auto!important;overflow:visible!important}
+  .main-content{overflow:visible!important;height:auto!important;min-height:calc(100vh - 52px)}
+  #top-header{padding:10px 14px}
+  #top-header h1{font-size:17px}
+  #top-header .th-right{width:100%;flex-wrap:wrap;gap:8px}
+  #page-body,.ps-page{padding:12px!important}
+  /* Tabel: geser ke samping di dalam kotaknya sendiri */
+  .main-content table:not(.pk-tbl),#main table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .tbl-wrap{overflow-x:auto}
+  /* Tombol dan kolom isian enak disentuh; 16px supaya iPhone tidak zoom */
+  input,select,textarea{font-size:16px!important}
+  .btn-acc,.btn-rej,.btn-primary,.btn-secondary,.btn-danger{min-height:42px}
+  .qc-actions{gap:8px}
+  .qc-lengkapi{flex-wrap:wrap}
+  .qc-lengkapi select{min-width:0}
+  .stat-grid,.stat-section,.stat-row2,.stat-row{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .chart-card canvas{max-width:100%}
+  /* Pilih tanggal: kotak penuh lebar layar di bawah bar atas */
+  .drp-dropdown{position:fixed!important;left:10px!important;right:10px!important;top:60px!important;width:auto!important;min-width:0!important;
+    max-height:calc(100vh - 72px);overflow-y:auto;z-index:1050}
+  .drp-cal-wrap,.drp-calendars{flex-wrap:wrap}
+  .ws-row{flex-wrap:wrap}
+  .wa-pilih{max-width:100%;flex:1 1 100%}
+  .kp-box{max-width:none}
+  #toast{left:12px!important;right:12px!important;bottom:12px!important;max-width:none!important;transform:none!important;white-space:normal!important;text-align:center}
+}
+
+/* Percakapan di HP: daftar chat → buka chat → kembali */
+#btn-kembali,#btn-info,#btn-info-tutup{display:none}
+@media(max-width:800px){
+  #main{display:flex;flex-direction:column;height:calc(100vh - 52px);height:calc(100dvh - 52px);overflow:hidden}
+  #top-header .th-search{flex:1;min-width:0}
+  #top-header .th-search input{width:100%}
+  #stats-row{height:60px;padding:0 12px}
+  #filter-bar{flex-wrap:wrap;padding:8px 12px}
+  #content-area{position:relative}
+  #inbox{width:100%!important;min-width:0!important;border-right:none}
+  #chat-panel,#case-board{display:none!important}
+  body.pc-chat #inbox,body.pc-chat #stats-row,body.pc-chat #filter-bar,body.pc-chat #top-header{display:none!important}
+  body.pc-chat #chat-panel{display:flex!important;width:100%}
+  body.pc-info #case-board{display:flex!important;position:absolute;inset:0;width:100%!important;min-width:0!important;z-index:5;border-left:none}
+  #btn-kembali,#btn-info,#btn-info-tutup{display:inline-flex}
+  #chat-header{padding:8px 10px;gap:8px}
+  .input-tools{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .input-tools::-webkit-scrollbar{display:none}
+  .input-tools .tool-pill{flex-shrink:0}
+  #msg-input{font-size:16px!important}
+}
