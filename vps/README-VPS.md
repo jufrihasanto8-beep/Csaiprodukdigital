@@ -18,7 +18,9 @@ Sesi QR yang belum di-scan dibatalkan otomatis: di dashboard setelah 5 menit ata
 Superadmin masih bisa mengisi WA session id manual di halaman Semua Workspace kalau perlu.
 
 ## 1b. Kirim PDF
-Paket dan ebook gratis bisa punya **Link PDF** (Katalog & SOP). Waktu ACC / kirim ebook gratis, dashboard memanggil gateway `/send` dengan `document_url`, `file_name`, `mimetype: application/pdf`, `caption`. Gateway mengunduh file (maks 15 MB, link harus publik) lalu mengirimnya sebagai dokumen WA. Kalau link dan PDF dua-duanya diisi, link dikirim dulu, lalu PDF; kalau PDF gagal, kirim ulang hanya mengirim PDF.
+Paket (maks 10) dan ebook gratis (maks 3) bisa punya beberapa **File PDF** (Katalog & SOP). Waktu ACC / kirim ebook gratis, dashboard memanggil gateway `/send` dengan `document_url`, `file_name`, `mimetype: application/pdf`, `caption`, satu PDF per panggilan, berurutan. Gateway mengunduh file (maks 15 MB, link harus publik) lalu mengirimnya sebagai dokumen WA. Link (teks) dikirim dulu kalau diisi.
+
+PDF yang sudah sampai dicatat di `orders.pdf_terkirim` (butuh `sql/migrasi-004-pdf-terkirim.sql`), jadi kirim ulang hanya mengirim yang belum. PDF baru tidak dimulai setelah 60 detik dalam satu panggilan (fungsi Vercel maks 180 detik, 1 PDF bisa sampai ~80 detik); sisanya dilanjut oleh tombol kirim ulang atau cron `/api/followup`. Ebook gratis tidak dilanjut: PDF yang tidak sempat dikirim dicatat di percakapan.
 
 ## 2. Batas pesan harian
 - Di salinan repo, batas 50 pesan/hari (`MAX_OUTBOUND_PER_DAY`) hanya dihitung untuk pesan `is_outbound: true` (pesan pertama ke orang yang belum chat). Balasan ke customer yang sudah chat tidak memakai `is_outbound`.

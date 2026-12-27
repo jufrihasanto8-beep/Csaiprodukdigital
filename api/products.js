@@ -7,12 +7,19 @@
  */
 const { sbGet, sbPost, sbPatch, sbDelete, bacaBody } = require('./_lib/helpers');
 const { wajibLogin } = require('./_lib/auth');
-const { linkAman, pdfAman } = require('./_lib/paket');
+const { linkAman, pdfAman, MAKS_PDF_PAKET, MAKS_PDF_GRATIS } = require('./_lib/paket');
 
 const KOLOM = ['nama', 'kode_orderadsy', 'aktif', 'wa_session_id', 'paket', 'link_order', 'ebook_gratis',
   'gratis_otomatis_ctwa', 'pesan_gratis', 'pesan_pengantar', 'qc_group_jid', 'recap_group_jid',
   'product_knowledge', 'persona_cs_nama', 'persona_cs_gaya', 'ai_provider', 'ai_api_key'];
 const UUID = /^[0-9a-f-]{36}$/i;
+
+/* PDF dari form: pdfs [{url, nama}] (baru) atau pdf 'https://...' (lama). Baris kosong dibuang. */
+function bersihPdf(x) {
+  const mentah = Array.isArray(x?.pdfs) ? x.pdfs : (x?.pdf ? [{ url: x.pdf }] : []);
+  return mentah.map(f => ({ url: String((typeof f === 'string' ? f : f?.url) || '').trim(), nama: String(f?.nama || '').trim().slice(0, 100) }))
+    .filter(f => f.url);
+}
 
 function bersihkan(p) {
   const out = {};
@@ -22,21 +29,27 @@ function bersihkan(p) {
     const kode = new Set();
     out.paket = (Array.isArray(out.paket) ? out.paket : []).map(x => ({
       kode: String(x.kode || '').trim(), nama: String(x.nama || '').trim(), harga: Math.max(0, parseInt(x.harga) || 0),
-      link: String(x.link || '').trim(), pdf: String(x.pdf || '').trim(), isi: String(x.isi || '').trim(), prioritas: !!x.prioritas,
+      link: String(x.link || '').trim(), pdfs: bersihPdf(x), isi: String(x.isi || '').trim(), prioritas: !!x.prioritas,
     })).filter(x => x.kode || x.nama);
     for (const x of out.paket) {
       const k = (x.kode || x.nama).toLowerCase();
       if (kode.has(k)) salah.push(`kode paket "${x.kode || x.nama}" dobel`);
       kode.add(k);
       if (x.link && !linkAman(x.link)) salah.push(`link paket "${x.kode || x.nama}" harus https`);
-      if (x.pdf && !pdfAman(x.pdf)) salah.push(`link PDF paket "${x.kode || x.nama}" harus https`);
-      if (x.pdf) x.pdf = pdfAman(x.pdf);
+      if (x.pdfs.some(f => !pdfAman(f.url))) salah.push(`link PDF paket "${x.kode || x.nama}" harus https`);
+      if (x.pdfs.length > MAKS_PDF_PAKET) salah.push(`paket "${x.kode || x.nama}" maksimal ${MAKS_PDF_PAKET} PDF`);
+      x.pdfs = x.pdfs.map(f => ({ ...f, url: pdfAman(f.url) || f.url }));
     }
   }
   if ('link_order' in out && out.link_order && !linkAman(out.link_order)) salah.push('link order harus https');
   if (out.ebook_gratis?.link && !linkAman(out.ebook_gratis.link)) salah.push('link ebook gratis harus https');
-  if (out.ebook_gratis?.pdf && !pdfAman(out.ebook_gratis.pdf)) salah.push('link PDF ebook gratis harus https');
-  else if (out.ebook_gratis?.pdf) out.ebook_gratis = { ...out.ebook_gratis, pdf: pdfAman(out.ebook_gratis.pdf) };
+  if (out.ebook_gratis) {
+    const pdfs = bersihPdf(out.ebook_gratis);
+    if (pdfs.some(f => !pdfAman(f.url))) salah.push('link PDF ebook gratis harus https');
+    if (pdfs.length > MAKS_PDF_GRATIS) salah.push(`ebook gratis maksimal ${MAKS_PDF_GRATIS} PDF`);
+    const { pdf, ...sisa } = out.ebook_gratis;
+    out.ebook_gratis = { ...sisa, pdfs: pdfs.map(f => ({ ...f, url: pdfAman(f.url) || f.url })) };
+  }
   for (const k of ['kode_orderadsy', 'wa_session_id', 'ai_api_key', 'ai_provider', 'qc_group_jid', 'recap_group_jid', 'link_order']) {
     if (k in out && !String(out[k] || '').trim()) out[k] = null;
     else if (k in out && typeof out[k] === 'string') out[k] = out[k].trim();

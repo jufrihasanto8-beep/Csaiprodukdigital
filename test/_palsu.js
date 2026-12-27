@@ -57,7 +57,7 @@ function dbPalsu() {
     if (u.host === 'vps.test') {
       if (u.pathname === '/send') {
         const b = JSON.parse(opt.body);
-        if (vpsMati || (dokMati && b.document_url)) return ok('Session tidak aktif', 500);
+        if (vpsMati || (dokMati && b.document_url && (dokMati === true || dokMati === b.document_url))) return ok('Session tidak aktif', 500);
         kirim.push(b); return ok({ ok: true });
       }
       // Gateway palsu: cek secret seperti VPS (GET lewat header, POST lewat body)

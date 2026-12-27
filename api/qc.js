@@ -52,7 +52,7 @@ module.exports = async (req, res) => {
       const [product] = await sbGet('products', `?id=eq.${o.product_id}&limit=1`);
       const grup = grupNotif(product, 'recap');
       if (grup && product?.wa_session_id) {
-        const rekap = `✅ Order digital ACC\n${o.product_nama} · ${o.paket_nama}\n${o.customer_nama} · ${o.customer_phone}\n${rp(o.total)} · ${kirim.status === 'terkirim' ? 'link terkirim' : 'link BELUM terkirim: ' + (kirim.error || '')}`;
+        const rekap = `✅ Order digital ACC\n${o.product_nama} · ${o.paket_nama}\n${o.customer_nama} · ${o.customer_phone}\n${rp(o.total)} · ${kirim.status === 'terkirim' ? 'ebook terkirim' : kirim.sebagian ? kirim.error : 'ebook BELUM terkirim: ' + (kirim.error || '')}`;
         await kirimTeks(product.wa_session_id, grup, rekap).catch(e => console.error('[qc] rekap grup gagal:', e.message));
       }
       return res.status(200).json({ ok: true, kirim });

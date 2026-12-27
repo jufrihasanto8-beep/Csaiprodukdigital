@@ -159,3 +159,15 @@ body.light .wa-qr-area{border-color:#bfdbfe}
 .wa-qr-aksi{margin-top:14px}
 #wa-peringatan{color:#f59e0b;margin-bottom:8px}
 #card-wa .prod-sw-opt-av{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;flex-shrink:0}
+/* Daftar PDF per paket / ebook gratis */
+.pk-tbl .pdf-tr td{padding-top:0;border-bottom:1px solid rgba(255,255,255,.06)}
+.pdf-lbl{font-size:11px;color:#94a3b8;margin:2px 0 6px;font-weight:600}
+.pdf-lbl span{font-weight:400;color:#64748b}
+.pdf-list{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin-bottom:6px}
+.pdf-item{display:flex;align-items:center;gap:6px;width:100%}
+.pdf-item input[type=url]{flex:2;min-width:180px}
+.pdf-item input.pdf-nama{flex:1;min-width:120px}
+.pdf-no{font-size:11px;color:#64748b;width:16px;text-align:right;flex-shrink:0}
+.pdf-item .btn[disabled]{opacity:.35;cursor:default}
+#g-pdfs input{width:auto;font-size:12px;padding:6px 8px}
+body.light .pdf-lbl{color:#475569}
