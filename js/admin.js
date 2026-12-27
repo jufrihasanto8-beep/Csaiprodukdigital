@@ -155,6 +155,27 @@ function gambarNav() {
     location.href = 'login.html';
   };
   gambarPemilihProduk();
+  pasangMobile();
+}
+
+/* Tampilan HP: bar atas dengan tombol ☰, menu jadi laci dari kiri (CSS di botwa-digital.css, ≤ 800px) */
+function pasangMobile() {
+  if (!document.getElementById('m-bar')) {
+    const judul = String(document.title || '').split('·')[0].trim();
+    document.body.insertAdjacentHTML('afterbegin', `<div id="m-bar"><button type="button" id="m-menu" aria-label="Buka menu" aria-expanded="false" aria-controls="sidebar">☰</button>
+      <div class="m-judul">${esc(judul)}</div><span class="m-ws" id="m-ws"></span></div><div id="sb-backdrop" hidden></div>`);
+    const laci = buka => {
+      document.body.classList.toggle('sb-open', buka);
+      document.getElementById('m-menu').setAttribute('aria-expanded', String(buka));
+      document.getElementById('sb-backdrop').hidden = !buka;
+    };
+    document.getElementById('m-menu').onclick = () => laci(!document.body.classList.contains('sb-open'));
+    document.getElementById('sb-backdrop').onclick = () => laci(false);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('sb-open')) laci(false); });
+    document.getElementById('sidebar')?.addEventListener('click', e => { if (e.target.closest('a.sb-item')) laci(false); });
+  }
+  const ws = document.getElementById('m-ws');
+  if (ws) ws.textContent = SAYA?.workspace?.nama || '';
 }
 
 async function muatBadge() {

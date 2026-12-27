@@ -77,6 +77,7 @@ body.light .cm-save{color:#2563eb}
 
     <div id="chat-panel">
       <div id="chat-header">
+        <button class="act-btn" type="button" id="btn-kembali" title="Kembali ke daftar chat" aria-label="Kembali ke daftar chat">←</button>
         <div class="ch-av" id="ch-av" style="background:#374151">?</div>
         <div style="flex:1;min-width:0">
           <div class="ch-name" id="ch-name">Pilih percakapan</div>
@@ -86,6 +87,7 @@ body.light .cm-save{color:#2563eb}
         <div class="ch-acts">
           <button class="act-btn" type="button" title="Ambil alih dari AI" id="btn-ambil" aria-label="Ambil alih dari AI">🙋</button>
           <button class="act-btn" type="button" title="Tandai selesai / buka lagi" id="btn-selesai" aria-label="Tandai selesai">✅</button>
+          <button class="act-btn" type="button" title="Info pelanggan & order" id="btn-info" aria-label="Info pelanggan dan order">ℹ️</button>
         </div>
       </div>
       <div id="messages-area">
@@ -121,6 +123,7 @@ body.light .cm-save{color:#2563eb}
     </div>
 
     <div id="case-board">
+      <button class="btn btn-sm" type="button" id="btn-info-tutup" style="margin:10px 12px 0">← Kembali ke chat</button>
       <div class="cb-header">🔍 Deteksi Customer</div>
       <div class="detect-section">
         <div class="detect-card">
@@ -408,8 +411,13 @@ body.light .cm-save{color:#2563eb}
   function ukur() { const el = $('msg-input'); el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px'; }
 
   // ── Event ──
-  $('conv-list').addEventListener('click', e => { const c = e.target.closest('.conv-item'); if (c) pilih(c.dataset.id); });
-  $('conv-list').addEventListener('keydown', e => { const c = e.target.closest('.conv-item'); if (c && e.key === 'Enter') pilih(c.dataset.id); });
+  // HP: klik chat → tampil chat penuh, ← kembali ke daftar, ℹ️ buka info pelanggan & order
+  const bukaChatHP = () => { document.body.classList.add('pc-chat'); document.body.classList.remove('pc-info'); window.scrollTo(0, 0); };
+  $('conv-list').addEventListener('click', e => { const c = e.target.closest('.conv-item'); if (c) { bukaChatHP(); pilih(c.dataset.id); } });
+  $('conv-list').addEventListener('keydown', e => { const c = e.target.closest('.conv-item'); if (c && e.key === 'Enter') { bukaChatHP(); pilih(c.dataset.id); } });
+  $('btn-kembali').onclick = () => document.body.classList.remove('pc-chat', 'pc-info');
+  $('btn-info').onclick = () => document.body.classList.toggle('pc-info');
+  $('btn-info-tutup').onclick = () => document.body.classList.remove('pc-info');
   document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
     tab = b.dataset.tab;
     document.querySelectorAll('.ftab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
