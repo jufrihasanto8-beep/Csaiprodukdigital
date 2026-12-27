@@ -150,7 +150,7 @@
         </div>
         <div class="prod-body">
           <div class="prod-meta">Kode order ADSY: <span>${esc(x.kode_orderadsy || '-')}</span></div>
-          <div class="prod-meta">WA session: <span>${esc(x.wa_session_id || '-')}</span></div>
+          <div class="prod-meta">Nomor WA: <span>${x.wa_session_id ? 'dipasang' : 'belum'}</span> · <a href="workspace.html">${isOwner() ? 'hubungkan / cek di Pengaturan' : 'cek di Pengaturan'}</a></div>
           <div class="prod-meta">Ebook gratis: <span>${x.ebook_gratis?.link ? esc(x.ebook_gratis.judul || 'ada') : 'belum diisi'}</span>${x.gratis_otomatis_ctwa && x.ebook_gratis?.link ? ' · otomatis CTWA' : ''}</div>
           <div style="margin-top:8px">${pk.map(y => `<span class="pk-chip${y.prioritas ? ' utama' : ''}${y.link ? '' : ' tanpa-link'}">${y.prioritas ? '⭐ ' : ''}${esc(y.kode || '')} ${esc(y.nama || '')} = ${rp(y.harga)}${y.link ? '' : ' · tanpa link'}</span>`).join('')}</div>
         </div>
