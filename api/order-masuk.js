@@ -12,10 +12,11 @@
  *  - Customer yang chat WA dari nomor itu langsung tersambung: bot bilang pembayaran sedang dicek
  */
 const { sbGet, sbPost, normalizeWA, bacaBody, rp } = require('./_lib/helpers');
-const { cariAtauBuatCustomer, cariAtauBuatPercakapan, updateState, simpanPesan } = require('./_lib/customer');
+const { simpanPesan } = require('./_lib/customer');
+const { terimaOrder } = require('./_lib/terima-order');
 const { cariPaket, linkAman } = require('./_lib/paket');
 const { kirimTeks } = require('./_lib/send');
-const { WS_ADSY, ambilWorkspace, wsAktif, samaAman, sha256, grupNotif } = require('./_lib/auth');
+const { WS_ADSY, ambilWorkspace, wsAktif, samaAman, sha256 } = require('./_lib/auth');
 
 /* Secret → workspace tujuan order (null kalau salah) */
 async function workspaceDariSecret(req) {
@@ -25,6 +26,9 @@ async function workspaceDariSecret(req) {
   const [ws] = await sbGet('workspaces', `?order_secret_hash=eq.${sha256(kiriman)}&limit=1`);
   return ws || null;
 }
+
+/* Kiriman ulang order yang sudah tersimpan tetap dijawab ok walau produk/paketnya sudah berubah */
+const orderLama = (W, orderId) => sbGet('orders', `?workspace_id=eq.${W}&orderadsy_id=eq.${encodeURIComponent(orderId)}&select=id,qc_status&limit=1`);
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Pakai POST' });
@@ -52,46 +56,27 @@ module.exports = async (req, res) => {
     if (b.bukti_url && !bukti) salah.push('bukti_url (harus https)');
     if (salah.length) return res.status(400).json({ ok: false, error: `Field tidak valid: ${salah.join(', ')}` });
 
-    const lama = await sbGet('orders', `?workspace_id=eq.${ws.id}&orderadsy_id=eq.${encodeURIComponent(orderId)}&select=id,qc_status&limit=1`);
-    if (lama.length) return res.status(200).json({ ok: true, duplikat: true, id: lama[0].id, qc_status: lama[0].qc_status });
-
     const [product] = await sbGet('products', `?workspace_id=eq.${ws.id}&kode_orderadsy=eq.${encodeURIComponent(kode)}&aktif=eq.true&limit=1`);
-    if (!product) return res.status(404).json({ ok: false, error: `Produk dengan kode ${kode} tidak ada / nonaktif` });
+    if (!product) {
+      const [lama] = await orderLama(ws.id, orderId);
+      if (lama) return res.status(200).json({ ok: true, duplikat: true, id: lama.id, qc_status: lama.qc_status });
+      return res.status(404).json({ ok: false, error: `Produk dengan kode ${kode} tidak ada / nonaktif` });
+    }
     const paket = cariPaket(product, b.paket);
-    if (!paket) return res.status(404).json({ ok: false, error: `Paket "${b.paket || ''}" tidak ada di produk ${kode}` });
+    if (!paket) {
+      const [lama] = await orderLama(ws.id, orderId);
+      if (lama) return res.status(200).json({ ok: true, duplikat: true, id: lama.id, qc_status: lama.qc_status });
+      return res.status(404).json({ ok: false, error: `Paket "${b.paket || ''}" tidak ada di produk ${kode}` });
+    }
 
     const catatan = [];
     if (Number(paket.harga) && Number(paket.harga) !== total) catatan.push(`Total ${rp(total)} beda dengan harga paket ${rp(paket.harga)}`);
     if (!bukti) catatan.push('Tanpa foto bukti transfer');
 
-    const customer = await cariAtauBuatCustomer(ws.id, wa, nama, null);
-    const { conv } = await cariAtauBuatPercakapan(ws.id, customer.id, product.id, 'form');
+    const r = await terimaOrder({ ws, product, orderId, paket, nama, wa, total, bukti, catatan });
+    if (r.duplikat) return res.status(200).json({ ok: true, duplikat: true, id: r.order?.id, qc_status: r.order?.qc_status });
+    const { order, conv } = r;
 
-    let order;
-    try {
-      [order] = await sbPost('orders', {
-        workspace_id: ws.id, product_id: product.id, customer_id: customer.id, conversation_id: conv.id, jenis: 'berbayar',
-        orderadsy_id: orderId, paket_kode: paket.kode || null, paket_nama: paket.nama || paket.kode, total,
-        bukti_url: bukti, catatan: catatan.join('. ') || null, qc_status: 'pending',
-        customer_nama: nama, customer_phone: wa, product_nama: product.nama,
-      });
-    } catch (e) {
-      // dua kiriman berbarengan → yang kedua kena unique orderadsy_id
-      if (/duplicate|unique/i.test(e.message)) return res.status(200).json({ ok: true, duplikat: true });
-      throw e;
-    }
-
-    await updateState(conv.id, {
-      awaiting_qc: true, paket_nama: paket.nama || paket.kode, order_pending_id: order.id, ditolak_at: undefined, is_cancelled: false,
-      ...(conv.state?.produk_pasti === false ? { produk_pasti: true } : {}),   // nomor banyak produk: order memastikan produknya
-    }, { status: 'aktif', ...(conv.sumber === 'ctwa' ? {} : { sumber: 'form' }) });
-    await simpanPesan(conv.id, 'sistem', `[Order ADSY ${orderId}] ${paket.nama || paket.kode} · ${rp(total)} · menunggu QC`);
-
-    const grup = grupNotif(product, 'qc');
-    if (grup && product.wa_session_id) {
-      const notif = `🧾 Order digital masuk, perlu QC\n${product.nama} · ${paket.nama || paket.kode}\n${nama} · ${wa}\n${rp(total)}${catatan.length ? `\n⚠️ ${catatan.join('. ')}` : ''}\nCek di dashboard QC.`;
-      await kirimTeks(product.wa_session_id, grup, notif).catch(e => console.error('[order-masuk] notif grup gagal:', e.message));
-    }
     if (process.env.ORDER_MASUK_KIRIM_WA === '1' && product.wa_session_id) {
       const pesan = `Halo kak ${nama.split(' ')[0]} 😊 Pesanan *${paket.nama || paket.kode}* sudah kami terima. Pembayarannya sedang dicek, link ebook-nya kami kirim di chat ini begitu selesai ya 🙏`;
       await kirimTeks(product.wa_session_id, wa, pesan, true)

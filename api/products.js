@@ -6,6 +6,7 @@
  *  GET                              → daftar produk
  *  POST {action:'simpan', product}  → insert / update
  *  POST {action:'hapus', id}
+ *  POST {action:'form-token', id}  → buat Form Token baru (token lama langsung mati). Token hanya terlihat pemilik.
  */
 const { sbGet, sbPost, sbPatch, sbDelete, bacaBody } = require('./_lib/helpers');
 const { wajibLogin } = require('./_lib/auth');
@@ -14,8 +15,9 @@ const { linkAman, pdfAman, MAKS_PDF_PAKET, MAKS_PDF_GRATIS } = require('./_lib/p
 
 const KOLOM = ['nama', 'kode_orderadsy', 'aktif', 'wa_session_id', 'paket', 'link_order', 'ebook_gratis',
   'gratis_otomatis_ctwa', 'pesan_gratis', 'pesan_pengantar', 'qc_group_jid', 'recap_group_jid',
-  'product_knowledge', 'persona_cs_nama', 'persona_cs_gaya', 'ai_provider', 'ai_api_key', 'wa_nomor_id', 'ctwa_ad_ids'];
+  'product_knowledge', 'persona_cs_nama', 'persona_cs_gaya', 'ai_provider', 'ai_api_key', 'wa_nomor_id', 'ctwa_ad_ids', 'sapa_form', 'pesan_form'];
 const UUID = /^[0-9a-f-]{36}$/i;
+const crypto = require('crypto');
 const AD_ID = /^[A-Za-z0-9_.:-]{1,64}$/;
 const MAKS_AD_ID = 50;
 
@@ -67,6 +69,8 @@ function bersihkan(p) {
     const jelek = out.ctwa_ad_ids.filter(x => !AD_ID.test(x));
     if (jelek.length) salah.push(`ID iklan CTWA tidak valid: ${jelek.slice(0, 3).join(', ')}`);
   }
+  if ('sapa_form' in out) out.sapa_form = !!out.sapa_form;
+  if ('pesan_form' in out) out.pesan_form = String(out.pesan_form || '').trim().slice(0, 1000) || null;
   if ('wa_nomor_id' in out && out.wa_nomor_id && !UUID.test(String(out.wa_nomor_id))) salah.push('nomor WA tidak valid');
   for (const k of ['wa_nomor_id', 'kode_orderadsy', 'wa_session_id', 'ai_api_key', 'ai_provider', 'qc_group_jid', 'recap_group_jid', 'link_order']) {
     if (k in out && !String(out[k] || '').trim()) out[k] = null;
@@ -75,13 +79,16 @@ function bersihkan(p) {
   return { data: out, salah };
 }
 
+/* Data produk ke browser: API key disamarkan, Form Token hanya untuk pemilik */
+const keluar = (r, owner) => ({ ...r, ai_api_key: r.ai_api_key ? '••••' : '', form_token: owner ? (r.form_token || null) : (r.form_token ? '••••' : null) });
+
 module.exports = async (req, res) => {
   const s = await wajibLogin(req, res); if (!s) return;
   const W = s.workspace.id;
   try {
     if (req.method === 'GET') {
       const rows = await sbGet('products', `?workspace_id=eq.${W}&order=created_at.asc`);
-      return res.status(200).json(rows.map(r => ({ ...r, ai_api_key: r.ai_api_key ? '••••' : '' })));
+      return res.status(200).json(rows.map(r => keluar(r, s.role === 'owner')));
     }
     if (s.role !== 'owner') return res.status(403).json({ error: 'Hanya pemilik workspace yang bisa mengubah produk' });
     const b = await bacaBody(req);
@@ -113,11 +120,18 @@ module.exports = async (req, res) => {
         if (!UUID.test(b.product.id)) return res.status(400).json({ error: 'id tidak valid' });
         const r = await sbPatch('products', `?id=eq.${b.product.id}&workspace_id=eq.${W}`, data);
         if (!r.length) return res.status(404).json({ error: 'Produk tidak ditemukan' });
-        return res.status(200).json({ ok: true, product: { ...r[0], ai_api_key: r[0].ai_api_key ? '••••' : '' } });
+        return res.status(200).json({ ok: true, product: keluar(r[0], true) });
       }
       if (!data.nama) return res.status(400).json({ error: 'Nama produk wajib' });
       const r = await sbPost('products', { ...data, workspace_id: W });
-      return res.status(200).json({ ok: true, product: { ...r[0], ai_api_key: r[0].ai_api_key ? '••••' : '' } });
+      return res.status(200).json({ ok: true, product: keluar(r[0], true) });
+    }
+    if (b.action === 'form-token') {
+      if (!UUID.test(b.id || '')) return res.status(400).json({ error: 'id tidak valid' });
+      const token = 'pf_' + crypto.randomBytes(20).toString('hex');
+      const r = await sbPatch('products', `?id=eq.${b.id}&workspace_id=eq.${W}`, { form_token: token });
+      if (!r.length) return res.status(404).json({ error: 'Produk tidak ditemukan' });
+      return res.status(200).json({ ok: true, form_token: token });
     }
     if (b.action === 'hapus') {
       if (!UUID.test(b.id || '')) return res.status(400).json({ error: 'id tidak valid' });

@@ -31,6 +31,25 @@ async function pakaiProduk({ W, customer, p, ragu, sumber }) {
   return cariAtauBuatPercakapan(W, customer.id, p.id, sumber);
 }
 
+/**
+ * Percakapan untuk produk yang sudah pasti (order form / token form): percakapan produk itu yang sudah ada,
+ * atau percakapan "belum pasti" customer di nomor yang sama yang dipindah ke produk ini, atau baru.
+ */
+async function percakapanUntukProduk({ W, customer, p, sumber }) {
+  let ragu = null;
+  if (p.wa_session_id) {
+    const sekandang = await sbGet('products', `?workspace_id=eq.${W}&wa_session_id=eq.${encodeURIComponent(p.wa_session_id)}&select=id`);
+    if (sekandang.length > 1) {
+      const ids = sekandang.map(x => x.id);
+      const semua = await sbGet('conversations', `?customer_id=eq.${customer.id}&workspace_id=eq.${W}&product_id=in.(${ids.join(',')})&order=created_at.desc&limit=20`);
+      ragu = semua.filter(c => c.state?.produk_pasti === false).sort((a, b) => waktu(b) - waktu(a))[0] || null;
+    }
+  }
+  const r = await pakaiProduk({ W, customer, p, ragu, sumber });
+  if (r.conv?.state?.produk_pasti === false) return { conv: await tetapkanProduk(r.conv, p), baru: r.baru };
+  return r;
+}
+
 /* Tandai percakapan sudah jelas produknya */
 async function tetapkanProduk(conv, p) {
   const state = { ...(conv.state || {}), produk_pasti: true };
@@ -95,4 +114,4 @@ async function cekSesiWorkspace(sesi, W, kecualiProduk = null) {
   return { boleh: !lain, nomor: nomor[0] && nomor[0].workspace_id === W ? nomor[0] : null };
 }
 
-module.exports = { kandidatProduk, pilihPercakapan, tetapkanProduk, cekSesiWorkspace };
+module.exports = { kandidatProduk, pilihPercakapan, tetapkanProduk, cekSesiWorkspace, percakapanUntukProduk };

@@ -3,6 +3,7 @@
  *   curl -s "https://<domain>/api/followup?secret=$CRON_SECRET"
  *
  * 1. Kirim ulang link order yang sudah ACC tapi belum terkirim (mis. VPS sempat mati).
+ * 1b. Sapa customer yang order lewat form token (kalau produk menyalakan sapa), 2+ menit setelah order masuk.
  * 2. Follow up percakapan yang diam, maks 1x per hari, maks 3 hari:
  *    - gratis_belum_beli : sudah dapat ebook gratis, belum beli (jeda 2 jam)
  *    - dingin            : belum dapat gratis & belum beli (jeda 2 jam)
@@ -15,14 +16,47 @@ const crypto = require('crypto');
 const { sbGet, sbPost, sbDelete, rp } = require('./_lib/helpers');
 const { kirimTeks } = require('./_lib/send');
 const { kirimOrder } = require('./_lib/kirim-link');
-const { simpanPesan } = require('./_lib/customer');
-const { formatPaket, linkAman } = require('./_lib/paket');
+const { simpanPesan, updateState } = require('./_lib/customer');
+const { formatPaket, linkAman, isiTemplate } = require('./_lib/paket');
 const { ambilWorkspace, wsAktif } = require('./_lib/auth');
 const { bersihkanQRBasi } = require('./wa');
 
 const MAKS_FU_PER_JALAN = 10;
 const MAKS_HARI = 3;
 const JEDA = { gratis_belum_beli: 120, dingin: 120 }; // menit
+const PESAN_FORM = 'Halo kak {nama} 👋 Pesanan *{paket}* sudah kami terima. Pembayarannya sedang dicek tim, link ebook-nya kami kirim di chat ini begitu selesai ya 🙏';
+
+/**
+ * Sapa customer order form (form token, produk yang menyalakan sapa) yang jadwalnya sudah lewat.
+ * Tidak dikirim kalau customer sudah chat duluan setelah order masuk, atau order-nya sudah diproses.
+ */
+async function sapaForm(aktif, hasil, mulai) {
+  const conv = await sbGet('conversations', `?state->>sapa_form_jadwal=lte.${new Date().toISOString()}&order=created_at.asc&limit=20&select=id,workspace_id,product_id,customer_id,state`);
+  for (const c of conv) {
+    if (Date.now() - mulai > 15000) break;
+    const s = c.state || {};
+    // Hapus jadwal dulu supaya 2 cron berbarengan tidak kirim dobel
+    await updateState(c.id, { sapa_form_jadwal: undefined });
+    if (!(await aktif(c.workspace_id))) continue;
+    const [o] = s.sapa_form_order ? await sbGet('orders', `?id=eq.${s.sapa_form_order}&workspace_id=eq.${c.workspace_id}&limit=1`) : [];
+    if (!o || o.qc_status !== 'pending') { hasil.sapa.push({ conv: c.id, lewati: 'order_sudah_diproses' }); continue; }
+    const chat = await sbGet('conv_messages', `?conversation_id=eq.${c.id}&role=eq.customer&created_at=gte.${o.created_at}&select=id&limit=1`);
+    if (chat.length) { hasil.sapa.push({ conv: c.id, lewati: 'customer_sudah_chat' }); continue; }
+    const [[product], [cust]] = await Promise.all([
+      sbGet('products', `?id=eq.${c.product_id}&workspace_id=eq.${c.workspace_id}&limit=1`),
+      sbGet('customers', `?id=eq.${c.customer_id}&workspace_id=eq.${c.workspace_id}&limit=1`),
+    ]);
+    if (!product?.wa_session_id || product.sapa_form !== true || !cust) continue;
+    const pesan = isiTemplate(product.pesan_form || PESAN_FORM, { nama: cust.nama, paket: o.paket_nama || 'ebook', total: o.total, judul: product.nama });
+    const pernahChat = await sbGet('conv_messages', `?conversation_id=eq.${c.id}&role=eq.customer&select=id&limit=1`);
+    try {
+      await kirimTeks(product.wa_session_id, cust.reply_jid || cust.wa_number, pesan, !pernahChat.length);
+      await simpanPesan(c.id, 'ai', pesan);
+      await updateState(c.id, { sapa_form_terkirim_at: new Date().toISOString() });
+      hasil.sapa.push({ conv: c.id, ok: true });
+    } catch (e) { hasil.sapa.push({ conv: c.id, error: e.message }); }
+  }
+}
 
 function secretOK(s) {
   const a = String(process.env.CRON_SECRET || ''), b = String(s || '');
@@ -56,7 +90,7 @@ function pesanFU(tahap, ke, product, nama) {
 const handler = async (req, res) => {
   if (!secretOK(req.query?.secret || req.headers['x-cron-secret'])) return res.status(401).json({ error: 'Unauthorized' });
   const mulai = Date.now();
-  const hasil = { kirim_ulang: [], fu: [] };
+  const hasil = { kirim_ulang: [], fu: [], sapa: [] };
   const cacheWs = {};
   const aktif = async id => {
     if (!(id in cacheWs)) cacheWs[id] = wsAktif(await ambilWorkspace(id).catch(() => null));
@@ -72,6 +106,9 @@ const handler = async (req, res) => {
       const r = await kirimOrder(o.id).catch(e => ({ ok: false, error: e.message }));
       hasil.kirim_ulang.push({ id: o.id, ...r });
     }
+
+    // ── 1b. Sapa customer order form ─────────────────────────────
+    await sapaForm(aktif, hasil, mulai).catch(e => hasil.sapa.push({ error: e.message }));
 
     // ── 2. Follow up ─────────────────────────────────────────────
     const sejak = new Date(Date.now() - MAKS_HARI * 86400000).toISOString();
@@ -133,3 +170,4 @@ module.exports = handler;
 module.exports.tahapFU = tahapFU;
 module.exports.JEDA = JEDA;
 module.exports.MAKS_HARI = MAKS_HARI;
+module.exports.PESAN_FORM = PESAN_FORM;
