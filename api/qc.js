@@ -11,15 +11,11 @@ const { kirimTeks } = require('./_lib/send');
 const { kirimOrder } = require('./_lib/kirim-link');
 const { updateState, simpanPesan } = require('./_lib/customer');
 const { cariPaket } = require('./_lib/paket');
+const { rapikanState, setelahLunas } = require('./_lib/acc');
 const { urlBukti } = require('./_lib/bukti-tf');
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
-/* Setelah satu order selesai dicek: masih ada order lain yang pending di percakapan ini? */
-async function rapikanState(wsId, convId, patch) {
-  const sisa = await sbGet('orders', `?workspace_id=eq.${wsId}&conversation_id=eq.${convId}&qc_status=eq.pending&select=id&limit=1`).catch(() => []);
-  await updateState(convId, { ...patch, awaiting_qc: sisa.length > 0, order_pending_id: sisa[0]?.id });
-}
 
 module.exports = async (req, res) => {
   const s = await wajibLogin(req, res); if (!s) return;
@@ -57,21 +53,7 @@ module.exports = async (req, res) => {
         ...lengkapi, qc_status: 'approved', qc_at: new Date().toISOString(), qc_note: b.note || null,
       });
       if (!upd.length) return res.status(409).json({ error: 'Order ini sudah diproses atau tidak ada' });
-      const o = upd[0];
-      const [customer] = await sbGet('customers', `?id=eq.${o.customer_id}&limit=1`);
-      if (customer) {
-        await sbPatch('customers', `?id=eq.${customer.id}`, { total_order: (customer.total_order || 0) + 1, last_order_at: new Date().toISOString() }).catch(() => {});
-      }
-      if (o.conversation_id) await rapikanState(W, o.conversation_id, { order_terakhir_at: new Date().toISOString(), paket_nama: o.paket_nama, ditolak_at: undefined });
-
-      const kirim = await kirimOrder(o.id);
-
-      const [product] = await sbGet('products', `?id=eq.${o.product_id}&limit=1`);
-      const grup = grupNotif(product, 'recap');
-      if (grup && product?.wa_session_id) {
-        const rekap = `✅ Order digital ACC\n${o.product_nama} · ${o.paket_nama}\n${o.customer_nama} · ${o.customer_phone}\n${rp(o.total)} · ${kirim.status === 'terkirim' ? 'ebook terkirim' : kirim.sebagian ? kirim.error : 'ebook BELUM terkirim: ' + (kirim.error || '')}`;
-        await kirimTeks(product.wa_session_id, grup, rekap).catch(e => console.error('[qc] rekap grup gagal:', e.message));
-      }
+      const kirim = await setelahLunas(W, upd[0]);
       return res.status(200).json({ ok: true, kirim });
     }
 

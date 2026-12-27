@@ -17,7 +17,7 @@ async function api(path, { method = 'GET', body } = {}) {
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && data.kode === 'belum_login') { keLogin(); throw new Error('Silakan login dulu'); }
   if (res.status === 403 && data.kode === 'workspace_tidak_aktif' && !SAYA?.user?.is_superadmin) { location.reload(); throw new Error(data.error); }
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  if (!res.ok) { const e = new Error(data.error || `HTTP ${res.status}`); e.status = res.status; e.data = data; throw e; }
   return data;
 }
 

@@ -5,8 +5,8 @@
 <link rel="icon" type="image/png" href="img/logo-adsy.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Percakapan · Botwa Digital</title>
-<link rel="stylesheet" href="css/percakapan.css?v=20261227a">
-<link rel="stylesheet" href="css/botwa-digital.css?v=20261227a">
+<link rel="stylesheet" href="css/percakapan.css?v=20261227c">
+<link rel="stylesheet" href="css/botwa-digital.css?v=20261227c">
 <style>
 /* Tambahan kecil untuk versi produk digital */
 .ctag.closing{background:rgba(168,85,247,.12);color:#c4b5fd;font-weight:600}
@@ -85,6 +85,7 @@ body.light .cm-save{color:#2563eb}
         </div>
         <div id="ch-status-area"></div>
         <div class="ch-acts">
+          <button class="act-btn act-closing" type="button" title="Closing manual: order langsung lunas" id="btn-closing">💰 Closing</button>
           <button class="act-btn" type="button" title="Ambil alih dari AI" id="btn-ambil" aria-label="Ambil alih dari AI">🙋</button>
           <button class="act-btn" type="button" title="Tandai selesai / buka lagi" id="btn-selesai" aria-label="Tandai selesai">✅</button>
           <button class="act-btn" type="button" title="Info pelanggan & order" id="btn-info" aria-label="Info pelanggan dan order">ℹ️</button>
@@ -183,9 +184,10 @@ body.light .cm-save{color:#2563eb}
   </div>
 </div>
 
-<script src="js/theme.js?v=20261227a"></script>
-<script src="js/admin.js?v=20261227a"></script>
-<script src="js/kirim-produk.js?v=20261227a"></script>
+<script src="js/theme.js?v=20261227c"></script>
+<script src="js/admin.js?v=20261227c"></script>
+<script src="js/kirim-produk.js?v=20261227c"></script>
+<script src="js/closing-manual.js?v=20261227c"></script>
 <script>
 {
   nav('percakapan.html');
@@ -460,6 +462,11 @@ body.light .cm-save{color:#2563eb}
     if (!data) return toast('Pilih percakapan dulu', true);
     bukaKirimProduk(data.conv.id, { nama: data.customer?.nama || telp(data.customer?.wa_number), productId: data.product?.id,
       selesai: () => { pilih(data.conv.id).catch(() => {}); muatInbox().catch(() => {}); } });
+  };
+  $('btn-closing').onclick = () => {
+    if (!data) return toast('Pilih percakapan dulu', true);
+    bukaClosing(data.conv.id, { nama: data.customer?.nama || telp(data.customer?.wa_number), productId: data.product?.id,
+      selesai: () => { pilih(data.conv.id).catch(() => {}); muatInbox().catch(() => {}); muatStats().catch(() => {}); } });
   };
   $('btn-greeting').onclick = () => {
     if (!data) return toast('Pilih percakapan dulu', true);

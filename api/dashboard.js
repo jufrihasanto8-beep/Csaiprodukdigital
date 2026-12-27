@@ -9,6 +9,9 @@
  *  POST {action:'selesai' | 'buka', conv_id}     → tutup / buka lagi percakapan
  *  POST {action:'saran-ai', conv_id}             → saran balasan dari AI (tidak dikirim)
  *  POST {action:'kirim-produk', conv_id, pilih}  → kirim link / PDF produk digital manual (owner & CS)
+ *  GET ?aksi=closing-info&id=<conv>             → produk + paket, bukti TF pending & order lunas di chat ini
+ *  POST {action:'closing', conv_id, product_id, paket, total, catatan, kirim, pakai_order, paksa}
+ *                                                → closing manual: order langsung lunas (owner & CS)
  *  POST {action:'ganti-produk', conv_id, product_id} → pilih produk percakapan (nomor yang sama dipakai banyak produk)
  *  POST {action:'pelanggan-simpan', customer_id, nama, catatan}
  *  POST {action:'followup-produk', product_id, aktif}  (owner)
@@ -23,6 +26,7 @@ const { buildPrompt } = require('./_lib/prompt');
 const { hapusPenanda } = require('./_lib/markers');
 const fu = require('./followup');
 const { katalogKirim, kirimManual } = require('./_lib/kirim-manual');
+const { infoClosing, closingManual } = require('./_lib/closing-manual');
 
 const AI_MODEL = process.env.AI_MODEL || 'claude-haiku-5-5';
 
@@ -40,6 +44,11 @@ module.exports = async (req, res) => {
         case 'closing': return res.status(200).json(await D.closing(W, q));
         case 'followup': return res.status(200).json(await D.followup(W, q, fu));
         case 'katalog-kirim': return res.status(200).json({ produk: await katalogKirim(W) });
+        case 'closing-info': {
+          const conv = await D.ambilConv(W, q.id);
+          if (!conv) return res.status(404).json({ error: 'Percakapan tidak ditemukan' });
+          return res.status(200).json(await infoClosing(W, conv));
+        }
         case 'badge': {
           const rows = await sbGet('conversations', `?workspace_id=eq.${W}&last_role=eq.customer&last_msg_at=gte.${new Date(Date.now() - 7 * 86400000).toISOString()}&select=last_role,last_msg_at,dibaca_at&limit=5000`);
           return res.status(200).json({ percakapan: rows.filter(D.belumDibaca).length });
@@ -143,6 +152,19 @@ module.exports = async (req, res) => {
           ...(r.terkirim.length ? {} : { error: r.gagal[0]?.error ? `Gagal kirim WA: ${r.gagal[0].error}` : 'Tidak ada yang terkirim' }) });
       } catch (e) {
         if (e.status) return res.status(e.status).json({ error: e.message });
+        throw e;
+      }
+    }
+
+    if (b.action === 'closing') {
+      // Kirim PDF / rekap grup lewat WA → workspace harus aktif
+      if (tolakKalauBelumAktif(s, res)) return;
+      try {
+        const r = await closingManual({ W, conv, b, user: s.user });
+        if (conv.status === 'baru') await ubah({ status: 'aktif' }).catch(() => {});
+        return res.status(200).json({ ok: true, ...r });
+      } catch (e) {
+        if (e.status) return res.status(e.status).json({ error: e.message, ...(e.pending ? { pending: true } : {}), ...(e.dobel ? { dobel: e.dobel } : {}) });
         throw e;
       }
     }
