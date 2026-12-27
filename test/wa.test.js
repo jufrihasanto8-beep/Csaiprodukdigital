@@ -119,3 +119,56 @@ test('BAILEYS_URL kosong → status tetap tampil, hubungkan ditolak dengan pesan
     assert.match(m.error, /BAILEYS_URL/);
   } finally { process.env.BAILEYS_URL = asli; }
 });
+
+test('sesi QR yang ditinggal dimatikan cron; yang tersambung / masih baru / sedang menyambung tidak disentuh', async () => {
+  const { db, gateway } = dbPalsu();
+  const adsy = await setupAdsy();
+  db.products[0].wa_session_id = null;
+  const followup = require('../api/followup');
+
+  await post(wa, { action: 'mulai', product_id: P1 }, adsy);
+  const sid = db.products[0].wa_session_id;
+  assert.ok(db.products[0].wa_qr_mulai, 'jam mulai QR dicatat');
+
+  // masih baru (< 10 menit) → dibiarkan
+  await panggil(followup, { method: 'GET', query: { secret: 'cron' } });
+  assert.ok(gateway.sesi[sid]);
+
+  const lama = new Date(Date.now() - 11 * 60000).toISOString();
+  const tambah = (id, sesi, status) => {
+    db.products.push({ id, workspace_id: db.products[0].workspace_id, nama: id, aktif: true, paket: [], wa_session_id: sesi, wa_qr_mulai: lama });
+    gateway.sesi[sesi] = { status, waNumber: status === 'connected' ? '628999' : null };
+  };
+  tambah('aaaaaaaa-0000-4000-8000-0000000000a1', 'pd_tersambung', 'connected');
+  tambah('aaaaaaaa-0000-4000-8000-0000000000a2', 'pd_menyambung', 'reconnecting');
+  db.products[0].wa_qr_mulai = lama;
+
+  const r = await panggil(followup, { method: 'GET', query: { secret: 'cron' } });
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  assert.strictEqual(gateway.sesi[sid], undefined, 'QR basi dimatikan di gateway');
+  assert.strictEqual(db.products[0].wa_session_id, null);
+  assert.strictEqual(db.products[0].wa_qr_mulai, null);
+  const [a1, a2] = db.products.slice(-2);
+  assert.ok(gateway.sesi.pd_tersambung);
+  assert.strictEqual(a1.wa_session_id, 'pd_tersambung');
+  assert.strictEqual(a1.wa_qr_mulai, null, 'yang sudah tersambung cuma dilepas tandanya');
+  assert.ok(gateway.sesi.pd_menyambung, 'yang sedang menyambung ulang tidak dimatikan');
+  assert.strictEqual(a2.wa_qr_mulai, lama);
+});
+
+test('tersambung → tanda QR dilepas waktu status dicek; putus → tanda dilepas', async () => {
+  const { db, gateway } = dbPalsu();
+  const adsy = await setupAdsy();
+  db.products[0].wa_session_id = null;
+  await post(wa, { action: 'mulai', product_id: P1 }, adsy);
+  const sid = db.products[0].wa_session_id;
+  gateway.sesi[sid] = { status: 'connected', waNumber: '628123' };
+  await get(wa, { aksi: 'qr', product_id: P1 }, adsy);
+  assert.strictEqual(db.products[0].wa_qr_mulai, null);
+
+  delete gateway.sesi[sid];
+  await post(wa, { action: 'mulai', product_id: P1 }, adsy);
+  assert.ok(db.products[0].wa_qr_mulai);
+  await post(wa, { action: 'putus', product_id: P1 }, adsy);
+  assert.strictEqual(db.products[0].wa_qr_mulai, null);
+});

@@ -13,6 +13,8 @@ Env Vercel yang wajib:
 
 Alur: dashboard → `/api/wa` (login, owner) → gateway `/session/start` (session id dibuat server, `pd_xxx`, disimpan di produk) → QR diambil server lewat `/qr-data/:id` → status `/session/status/:id`. Putuskan → `/session/stop` dengan `remove: true`, lalu session id dilepas dari produk. Secret tidak pernah dikirim ke browser.
 
+Sesi QR yang belum di-scan dibatalkan otomatis: di dashboard setelah 5 menit atau waktu tab ditutup, dan oleh cron `/api/followup` kalau masih menunggu scan lebih dari 10 menit (butuh `sql/migrasi-003-wa-qr.sql`).
+
 Superadmin masih bisa mengisi WA session id manual di halaman Semua Workspace kalau perlu.
 
 ## 2. Batas pesan harian
