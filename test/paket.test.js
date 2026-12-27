@@ -49,3 +49,16 @@ test('prompt: tidak tanya alamat, ada paket, saat QC tidak menawarkan apa-apa', 
   assert.match(q, /SEDANG DICEK/);
   assert.match(q, /JANGAN menawarkan paket lain/);
 });
+
+test('link PDF: hanya https, link berbagi Google Drive jadi link unduh, nama file aman', () => {
+  assert.strictEqual(P.pdfAman('http://x.com/a.pdf'), null);
+  assert.strictEqual(P.pdfAman(''), null);
+  assert.strictEqual(P.pdfAman('https://abc.supabase.co/storage/v1/object/public/ebook/a.pdf'), 'https://abc.supabase.co/storage/v1/object/public/ebook/a.pdf');
+  assert.strictEqual(P.pdfAman('https://drive.google.com/file/d/1AbCdEfGhIjKlMn_op-Q/view?usp=sharing'), 'https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMn_op-Q');
+  assert.strictEqual(P.pdfAman('https://drive.google.com/open?id=1AbCdEfGhIjKlMn_op-Q'), 'https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMn_op-Q');
+  assert.strictEqual(P.namaPdf('Paket 5: Resep/Sambal'), 'Paket 5 Resep Sambal.pdf');
+  assert.strictEqual(P.namaPdf('buku.PDF'), 'buku.PDF');
+  assert.strictEqual(P.namaPdf(''), 'ebook.pdf');
+  assert.strictEqual(P.gratisSiap({ ebook_gratis: { judul: 'x', pdf: 'https://a.com/x.pdf' } }), true);
+  assert.strictEqual(P.gratisSiap({ ebook_gratis: { judul: 'x' } }), false);
+});

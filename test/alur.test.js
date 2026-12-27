@@ -120,3 +120,58 @@ test('tolak → customer diberi tahu, order tidak dikirim link', async () => {
   const d = await panggil(orders, { method: 'GET', query: {}, cookie: ADM });
   assert.strictEqual(d.ringkasan.berbayar, 0);
 });
+
+test('PDF: ACC kirim link lalu file PDF; PDF gagal → kirim ulang hanya PDF (link tidak dobel)', async () => {
+  const { db, kirim, setDok } = dbPalsu();
+  const ADM = await loginAdsy();
+  db.products[0].paket[1].pdf = 'https://abc.supabase.co/storage/v1/object/public/ebook/paket10.pdf';
+  await panggil(webhook, { body: { ...WA, wa_number: '6281311112222', msg_id: 'p1', message: 'halo' } });
+  await panggil(orderMasuk, { body: { order_id: 'OA-P1', kode_produk: 'RSJ', paket: 'B', nama: 'Budi', wa: '081311112222', total: 179000 }, headers: OA });
+  const o = db.orders.find(x => x.orderadsy_id === 'OA-P1');
+  const awal = kirim.length;
+
+  setDok(true);
+  let r = await panggil(qc, { body: { action: 'approve', id: o.id }, cookie: ADM });
+  assert.strictEqual(r.kirim.status, 'belum', JSON.stringify(r));
+  assert.strictEqual(kirim.length - awal, 1, 'link sudah terkirim');
+  assert.strictEqual(o.link, 'https://drive.google.com/b');
+
+  setDok(false);
+  r = await panggil(orders, { body: { action: 'kirim-ulang', id: o.id }, cookie: ADM });
+  assert.strictEqual(r.status, 'terkirim', JSON.stringify(r));
+  const baru = kirim.slice(awal);
+  assert.strictEqual(baru.length, 2, 'kirim ulang hanya PDF');
+  assert.ok(baru[0].message.includes('https://drive.google.com/b'));
+  assert.strictEqual(baru[1].document_url, 'https://abc.supabase.co/storage/v1/object/public/ebook/paket10.pdf');
+  assert.strictEqual(baru[1].file_name, 'Paket 10.pdf');
+  assert.strictEqual(baru[1].mimetype, 'application/pdf');
+  assert.strictEqual(baru[1].is_outbound, false);
+});
+
+test('PDF saja (tanpa link): ACC kirim PDF dengan keterangan; customer belum chat → outbound', async () => {
+  const { db, kirim } = dbPalsu();
+  const ADM = await loginAdsy();
+  Object.assign(db.products[0].paket[0], { link: '', pdf: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMn_op-Q/view' });
+  await panggil(orderMasuk, { body: { order_id: 'OA-P2', kode_produk: 'RSJ', paket: 'A', nama: 'Sri Wahyuni', wa: '081277778888', total: 99000 }, headers: OA });
+  const r = await panggil(qc, { body: { action: 'approve', id: db.orders[0].id }, cookie: ADM });
+  assert.strictEqual(r.kirim.status, 'terkirim', JSON.stringify(r));
+  assert.strictEqual(kirim.length, 1);
+  assert.strictEqual(kirim[0].document_url, 'https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMn_op-Q');
+  assert.match(kirim[0].caption, /Halo kak Sri/);
+  assert.match(kirim[0].caption, /Paket 5/);
+  assert.strictEqual(kirim[0].is_outbound, true);
+  assert.ok(!('message' in kirim[0]) || !kirim[0].message);
+});
+
+test('ebook gratis PDF saja: lead CTWA dapat file PDF', async () => {
+  const { db, kirim, setAI } = dbPalsu();
+  db.products[0].ebook_gratis = { judul: 'Sambal', pdf: 'https://abc.supabase.co/storage/v1/object/public/ebook/sambal.pdf' };
+  setAI('Halo kak, hadiahnya aku kirim ya 🎁');
+  await panggil(webhook, { body: { ...WA, msg_id: 'g1', message: 'Halo', referral: { ad_id: 'ad1' } } });
+  const dok = kirim.find(k => k.document_url);
+  assert.ok(dok, 'PDF gratis terkirim');
+  assert.strictEqual(dok.file_name, 'Sambal.pdf');
+  assert.match(dok.caption, /Sambal/);
+  assert.strictEqual(db.orders[0].jenis, 'gratis');
+  assert.ok(db.conversations[0].state.gratis_terkirim_at);
+});

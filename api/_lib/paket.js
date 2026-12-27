@@ -36,4 +36,28 @@ function linkAman(u) {
   try { const x = new URL(String(u)); return x.protocol === 'https:' ? x.href : null; } catch { return null; }
 }
 
-module.exports = { daftarPaket, cariPaket, formatPaket, isiTemplate, linkAman };
+/**
+ * Link PDF yang dikirim sebagai dokumen WA: harus https dan langsung mengunduh file PDF.
+ * Link berbagi Google Drive (…/file/d/ID/view) diubah ke link unduh langsung.
+ */
+function pdfAman(u) {
+  const x = linkAman(String(u || '').trim());
+  if (!x) return null;
+  const url = new URL(x);
+  if (url.hostname === 'drive.google.com') {
+    const id = (url.pathname.match(/\/file\/d\/([\w-]{10,})/) || [])[1] || url.searchParams.get('id');
+    if (id && /^[\w-]{10,}$/.test(id)) return `https://drive.google.com/uc?export=download&id=${id}`;
+  }
+  return x;
+}
+
+/* Nama file PDF di WA dari nama paket / judul: aman untuk nama file, selalu berakhiran .pdf */
+function namaPdf(nama) {
+  const n = String(nama || 'ebook').replace(/[\\/:*?"<>|\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'ebook';
+  return /\.pdf$/i.test(n) ? n : `${n}.pdf`;
+}
+
+/* Ebook gratis siap dikirim kalau ada link atau PDF */
+const gratisSiap = product => !!(linkAman(product?.ebook_gratis?.link) || pdfAman(product?.ebook_gratis?.pdf));
+
+module.exports = { daftarPaket, cariPaket, formatPaket, isiTemplate, linkAman, pdfAman, namaPdf, gratisSiap };

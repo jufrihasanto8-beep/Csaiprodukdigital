@@ -13,7 +13,7 @@ const { resolveAI, callClaude } = require('./_lib/ai');
 const { cariAtauBuatCustomer, cariAtauBuatPercakapan, updateState, simpanPesan, tandaiPesanTerakhir, riwayatAI } = require('./_lib/customer');
 const { buildPrompt } = require('./_lib/prompt');
 const { bacaPenanda, hapusPenanda } = require('./_lib/markers');
-const { linkAman } = require('./_lib/paket');
+const { linkAman, gratisSiap } = require('./_lib/paket');
 const { kirimTeks } = require('./_lib/send');
 const { kirimGratis } = require('./_lib/kirim-link');
 const { ambilWorkspace, wsAktif } = require('./_lib/auth');
@@ -100,10 +100,10 @@ module.exports = async (req, res) => {
 
     // Lead CTWA pertama kali → link ebook gratis otomatis
     const gratisOtomatis = conv.sumber === 'ctwa' && product.gratis_otomatis_ctwa
-      && linkAman(product.ebook_gratis?.link) && !state.gratis_terkirim_at && !state.awaiting_qc;
+      && gratisSiap(product) && !state.gratis_terkirim_at && !state.awaiting_qc;
     let prompt = buildPrompt(product, customer, conv) + catatan;
     if (gratisOtomatis) {
-      prompt += `\n\n[SISTEM] Setelah balasanmu, sistem otomatis mengirim link ebook gratis "${product.ebook_gratis.judul}". Sapa customer, bilang hadiahnya dikirim sekarang, lalu tanya mau jualan atau masak di rumah. Jangan tulis [KIRIM_GRATIS].`;
+      prompt += `\n\n[SISTEM] Setelah balasanmu, sistem otomatis mengirim ebook gratis "${product.ebook_gratis.judul}". Sapa customer, bilang hadiahnya dikirim sekarang, lalu tanya mau jualan atau masak di rumah. Jangan tulis [KIRIM_GRATIS].`;
     }
 
     const riwayat = await riwayatAI(conv.id);

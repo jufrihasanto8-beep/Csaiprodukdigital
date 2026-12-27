@@ -7,7 +7,7 @@
  */
 const { sbGet, sbPost, sbPatch, sbDelete, bacaBody } = require('./_lib/helpers');
 const { wajibLogin } = require('./_lib/auth');
-const { linkAman } = require('./_lib/paket');
+const { linkAman, pdfAman } = require('./_lib/paket');
 
 const KOLOM = ['nama', 'kode_orderadsy', 'aktif', 'wa_session_id', 'paket', 'link_order', 'ebook_gratis',
   'gratis_otomatis_ctwa', 'pesan_gratis', 'pesan_pengantar', 'qc_group_jid', 'recap_group_jid',
@@ -22,17 +22,21 @@ function bersihkan(p) {
     const kode = new Set();
     out.paket = (Array.isArray(out.paket) ? out.paket : []).map(x => ({
       kode: String(x.kode || '').trim(), nama: String(x.nama || '').trim(), harga: Math.max(0, parseInt(x.harga) || 0),
-      link: String(x.link || '').trim(), isi: String(x.isi || '').trim(), prioritas: !!x.prioritas,
+      link: String(x.link || '').trim(), pdf: String(x.pdf || '').trim(), isi: String(x.isi || '').trim(), prioritas: !!x.prioritas,
     })).filter(x => x.kode || x.nama);
     for (const x of out.paket) {
       const k = (x.kode || x.nama).toLowerCase();
       if (kode.has(k)) salah.push(`kode paket "${x.kode || x.nama}" dobel`);
       kode.add(k);
       if (x.link && !linkAman(x.link)) salah.push(`link paket "${x.kode || x.nama}" harus https`);
+      if (x.pdf && !pdfAman(x.pdf)) salah.push(`link PDF paket "${x.kode || x.nama}" harus https`);
+      if (x.pdf) x.pdf = pdfAman(x.pdf);
     }
   }
   if ('link_order' in out && out.link_order && !linkAman(out.link_order)) salah.push('link order harus https');
   if (out.ebook_gratis?.link && !linkAman(out.ebook_gratis.link)) salah.push('link ebook gratis harus https');
+  if (out.ebook_gratis?.pdf && !pdfAman(out.ebook_gratis.pdf)) salah.push('link PDF ebook gratis harus https');
+  else if (out.ebook_gratis?.pdf) out.ebook_gratis = { ...out.ebook_gratis, pdf: pdfAman(out.ebook_gratis.pdf) };
   for (const k of ['kode_orderadsy', 'wa_session_id', 'ai_api_key', 'ai_provider', 'qc_group_jid', 'recap_group_jid', 'link_order']) {
     if (k in out && !String(out[k] || '').trim()) out[k] = null;
     else if (k in out && typeof out[k] === 'string') out[k] = out[k].trim();
