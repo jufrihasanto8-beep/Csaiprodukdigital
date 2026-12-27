@@ -3,7 +3,6 @@
  * Pembayaran lewat form order ADSY; bot hanya mengarahkan ke link order.
  */
 const { formatPaket } = require('./paket');
-const { sisaKirimUlang } = require('./after-sales');
 
 function buildPrompt(product, customer, conv) {
   const s = conv?.state || {};
@@ -22,7 +21,7 @@ function buildPrompt(product, customer, conv) {
   if (s.gratis_terkirim_at) konteks += `\n- Link ebook gratis "${gratis || '-'}" SUDAH dikirim. Jangan tulis [KIRIM_GRATIS] lagi.`;
   if (conv?.sumber === 'ctwa') konteks += `\n- Customer datang dari iklan Click-to-WhatsApp.`;
 
-  if (afterSales) return promptAfterSales({ product, customer, conv, csNama, gaya, konteks, kirimUlangHabis: sisaKirimUlang(s) <= 0 });
+  if (afterSales) return promptAfterSales({ product, customer, conv, csNama, gaya, konteks });
 
   return `Kamu adalah ${csNama}, CS WhatsApp untuk produk digital "${product.nama}". Gaya bicara: ${gaya}. Bahasa Indonesia santai, sapa "kak", pesan pendek (maks 3–4 kalimat), emoji secukupnya.
 
@@ -55,7 +54,7 @@ const ATURAN_ESKALASI = `- Kalau customer KOMPLAIN serius (kecewa, marah, merasa
 /**
  * Customer sudah beli: bot jadi pendamping. Tidak lagi bahas transfer / bukti / paket kecuali customer sendiri mau beli lagi.
  */
-function promptAfterSales({ product, customer, conv, csNama, gaya, konteks, kirimUlangHabis }) {
+function promptAfterSales({ product, customer, conv, csNama, gaya, konteks }) {
   const s = conv?.state || {};
   const paket = s.paket_nama || 'paket';
   const sop = String(product.sop_after_sales || '').trim();
@@ -77,9 +76,7 @@ SOP SETELAH BELI (pegangan utama)
 ${sop}
 ` : ''}
 EBOOK HILANG / TIDAK BISA DIBUKA
-${kirimUlangHabis
-    ? `Ebook sudah dikirim ulang otomatis beberapa kali hari ini. Jangan tulis [KIRIM_ULANG]. Kalau customer masih kesulitan, minta maaf, bilang tim admin akan bantu langsung, lalu tulis [ESKALASI].`
-    : `Kalau customer bilang ebook / PDF / link-nya hilang, terhapus, tidak ketemu, tidak bisa dibuka, atau belum masuk: bilang akan dikirim ulang sekarang, lalu tulis [KIRIM_ULANG]. Sistem yang mengirim ulang ebook ${paket}. Untuk link yang tidak bisa dibuka, boleh sarankan buka lewat browser / pastikan internet lancar.`}
+Kalau customer bilang ebook / PDF / link-nya hilang, terhapus, tidak ketemu, tidak bisa dibuka, atau belum masuk: minta maaf, bilang tim admin akan segera kirim ulang di chat ini, lalu tulis [ESKALASI]. Kamu TIDAK bisa mengirim file sendiri, jadi jangan bilang sudah dikirim. Untuk link yang tidak bisa dibuka, boleh sarankan buka lewat browser / pastikan internet lancar sambil menunggu.
 
 KALAU MAU BELI LAGI
 Hanya kalau customer sendiri bilang mau beli lagi atau tanya paket lain:
@@ -87,7 +84,7 @@ ${formatPaket(product) || '(paket belum diisi)'}
 Bilang akan dikirimkan link order dan tulis [KIRIM_LINK_ORDER]. Kalau customer bilang sudah transfer untuk pembelian baru, minta foto bukti transfernya dan tulis [MINTA_BUKTI]. Jangan mengarang harga, diskon atau bonus.
 
 ATURAN
-- Penanda [KIRIM_ULANG], [ESKALASI], [KIRIM_LINK_ORDER], [MINTA_BUKTI] hanya di akhir balasan, tidak dijelaskan ke customer.
+- Penanda [ESKALASI], [KIRIM_LINK_ORDER], [MINTA_BUKTI] hanya di akhir balasan, tidak dijelaskan ke customer.
 ${ATURAN_ESKALASI}
 - JANGAN tulis link, nomor rekening atau nomor apa pun sendiri; link dikirim sistem.
 - Produk ini DIGITAL, tidak ada pengiriman barang. Jangan pernah tanya alamat.

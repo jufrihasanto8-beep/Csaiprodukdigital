@@ -1,4 +1,4 @@
-// Tes mode after-sales: setelah closing bot jadi pendamping, kirim ulang ebook, komplain → Eskalasi
+// Tes mode after-sales: setelah closing bot jadi pendamping; komplain / ebook hilang → Eskalasi
 const test = require('node:test');
 const assert = require('node:assert');
 const { dbPalsu, panggil, P1 } = require('./_palsu');
@@ -43,30 +43,22 @@ test('sudah closing: prompt jadi pendamping, pakai SOP setelah beli, tidak bahas
   assert.match(p, /SOP SETELAH BELI[\s\S]*bab sambal dasar/);
   assert.match(p, /JANGAN bahas transfer/);
   assert.doesNotMatch(p, /CARA BELI/);
-  assert.match(p, /\[KIRIM_ULANG\]/);
 });
 
-test('ebook hilang → [KIRIM_ULANG] kirim ulang paket yang dibeli, maks 2x per 24 jam', async () => {
+test('ebook hilang: bot tidak kirim file sendiri, minta admin bantu → Eskalasi', async () => {
   const { db, kirim, setAI, aiPrompt } = await siap();
-  const keCustomer = () => kirim.filter(k => k.wa_number === HP && /drive\.google\.com\/b/.test(k.message || ''));
-  for (let i = 0; i < 3; i++) {
-    setAI('Siap kak, aku kirim ulang ya 🙏 [KIRIM_ULANG]');
-    await chat('kak pdf nya kehapus');
-  }
-  assert.strictEqual(keCustomer().length, 2, 'hanya 2x dalam 24 jam');
-  assert.ok(!kirim.some(k => /KIRIM_ULANG/.test(k.message || '')), 'penanda tidak terkirim');
-  assert.strictEqual(db.conversations[0].state.kirim_ulang.length, 2);
-  assert.ok(db.conv_messages.some(m => m.role === 'sistem' && /dikirim ulang otomatis/.test(m.isi)));
-  assert.ok(db.conv_messages.some(m => m.role === 'sistem' && /dilewati: sudah 2x/.test(m.isi)));
-  await chat('masih ga bisa kak');
-  assert.match(aiPrompt.at(-1), /Jangan tulis \[KIRIM_ULANG\]/);
-});
-
-test('belum beli: [KIRIM_ULANG] diabaikan', async () => {
-  const { kirim, setAI } = await siap({ beli: false });
-  setAI('Siap kak [KIRIM_ULANG]');
-  await chat('pdfnya hilang');
-  assert.ok(!kirim.some(k => k.wa_number === HP && /drive\.google\.com\/b/.test(k.message || '')));
+  await chat('kak pdf nya kehapus');
+  assert.match(aiPrompt.at(-1), /EBOOK HILANG[\s\S]*tim admin akan segera kirim ulang[\s\S]*\[ESKALASI\]/);
+  assert.doesNotMatch(aiPrompt.at(-1), /KIRIM_ULANG/);
+  const sebelum = kirim.filter(k => k.wa_number === HP).length;
+  setAI('Maaf ya kak, tim admin segera kirim ulang di chat ini 🙏 [ESKALASI]');
+  const r = await chat('pdfnya hilang semua');
+  assert.strictEqual(r.action, 'eskalasi');
+  const keCustomer = kirim.filter(k => k.wa_number === HP).slice(sebelum);
+  assert.strictEqual(keCustomer.length, 1, 'cuma balasan teks, tanpa file');
+  assert.ok(!keCustomer[0].document_url && !/drive\.google\.com/.test(keCustomer[0].message));
+  assert.strictEqual(db.conversations[0].status, 'eskalasi');
+  assert.ok(kirim.some(k => k.wa_number === 'grup-cs@g.us' && /pdfnya hilang/.test(k.message)));
 });
 
 test('komplain / refund → [ESKALASI]: chat ke Eskalasi, AI mati, grup diberi tahu, bot diam setelahnya', async () => {

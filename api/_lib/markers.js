@@ -5,8 +5,7 @@
  *   [BATAL]             → customer tidak jadi beli (follow up berhenti)
  *   [MINTA_BUKTI]       → customer bilang sudah transfer: foto berikutnya diperlakukan sebagai bukti TF (masuk QC)
  *   [PRODUK:n]          → nomor dipakai banyak produk: customer jelas maksudnya produk ke-n di daftar
- *   [KIRIM_ULANG]       → sudah beli, ebook hilang / tidak bisa dibuka: sistem kirim ulang paket yang dibeli (dibatasi)
- *   [ESKALASI]          → komplain / minta refund / minta admin: chat pindah ke Eskalasi, AI mati, grup diberi tahu
+ *   [ESKALASI]          → komplain / minta refund / minta admin / ebook hilang: chat pindah ke Eskalasi, AI mati, grup diberi tahu
  * Link selalu ditempel sistem dari data produk, bukan ditulis AI (cegah link karangan).
  */
 function bacaPenanda(teks) {
@@ -16,7 +15,6 @@ function bacaPenanda(teks) {
     linkOrder: /\[KIRIM_LINK_ORDER\]/i.test(t),
     batal: /\[BATAL\]/i.test(t),
     mintaBukti: /\[MINTA_BUKTI\]/i.test(t),
-    kirimUlang: /\[KIRIM_ULANG\]/i.test(t),
     eskalasi: /\[ESKALASI\]/i.test(t),
     produk: (() => { const m = t.match(/\[PRODUK\s*:\s*(\d{1,2})\]/i); return m ? parseInt(m[1], 10) : null; })(),
   };
@@ -24,7 +22,7 @@ function bacaPenanda(teks) {
 
 function hapusPenanda(teks) {
   return String(teks || '')
-    .replace(/\[(KIRIM_GRATIS|KIRIM_LINK_ORDER|BATAL|MINTA_BUKTI|KIRIM_ULANG|ESKALASI)\]/gi, '')
+    .replace(/\[(KIRIM_GRATIS|KIRIM_LINK_ORDER|BATAL|MINTA_BUKTI|ESKALASI)\]/gi, '')
     .replace(/\[PRODUK\s*:\s*\d*\]/gi, '')
     .replace(/https?:\/\/\S+/gi, '')        // AI tidak boleh menulis link sendiri
     .replace(/[ \t]+\n/g, '\n')
