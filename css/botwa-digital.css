@@ -177,6 +177,30 @@ body.light .pdf-lbl{color:#475569}
 [hidden]{display:none!important}
 
 /* Kirim produk digital manual */
+/* Jendela Kirim Produk & Closing: lengkap di sini, karena halaman Percakapan tidak memuat botwa-ui.css */
+#kp-modal,#cl-modal{display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.6);align-items:center;justify-content:center;padding:24px;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+#kp-modal.open,#cl-modal.open{display:flex}
+#kp-modal .modal-head,#cl-modal .modal-head{padding:16px 20px;border-bottom:1px solid rgba(255,255,255,.06);display:flex;align-items:center;justify-content:space-between;gap:10px}
+#kp-modal .modal-head h3,#cl-modal .modal-head h3{font-size:15px;font-weight:700;color:#f1f5f9;margin:0}
+#kp-modal .modal-body,#cl-modal .modal-body{padding:18px 20px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#kp-modal .modal-foot,#cl-modal .modal-foot{padding:12px 20px;border-top:1px solid rgba(255,255,255,.06);display:flex;align-items:center;justify-content:flex-end;gap:8px}
+#kp-modal .btn,#cl-modal .btn,#kp-modal .btn-secondary,#cl-modal .btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:7px 12px;border-radius:7px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);color:#94a3b8;font-size:12px;font-weight:500;cursor:pointer;font-family:inherit}
+#kp-modal .btn-primary,#cl-modal .btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 16px;border-radius:8px;background:linear-gradient(135deg,#2563eb,#3b82f6);border:none;color:#fff;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+#kp-modal .btn-primary:disabled,#cl-modal .btn-primary:disabled{opacity:.5;cursor:not-allowed}
+#cl-modal .form-group{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+#cl-modal .form-group label{font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.3px}
+#cl-modal .form-group input,#cl-modal .form-group select{background:#0d1117;border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:9px 12px;font-size:13px;color:#e2e8f0;font-family:inherit;outline:none}
+#cl-modal .form-group input:focus,#cl-modal .form-group select:focus{border-color:rgba(59,130,246,.4)}
+body.light #kp-modal .modal-head,body.light #cl-modal .modal-head,body.light #kp-modal .modal-foot,body.light #cl-modal .modal-foot{border-color:#e2e8f0}
+body.light #kp-modal .modal-head h3,body.light #cl-modal .modal-head h3{color:#0f172a}
+body.light #kp-modal .btn,body.light #cl-modal .btn,body.light #kp-modal .btn-secondary,body.light #cl-modal .btn-secondary{background:#f1f5f9;border-color:#e2e8f0;color:#64748b}
+body.light #cl-modal .form-group input,body.light #cl-modal .form-group select{background:#f8fafc;border-color:#e2e8f0;color:#0f172a}
+@media(max-width:640px){
+  #kp-modal,#cl-modal{padding:0;align-items:flex-start}
+  #kp-modal .modal-box,#cl-modal .modal-box{height:100%;height:100dvh;max-height:100dvh}
+  #kp-modal .modal-foot,#cl-modal .modal-foot{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  #kp-modal .modal-foot .btn-primary,#cl-modal .modal-foot .btn-primary,#kp-modal .modal-foot .btn-secondary,#cl-modal .modal-foot .btn-secondary{min-height:44px;flex:1}
+}
 .kp-box{max-width:560px}
 .cl-box{max-width:520px}
 #chat-header .act-closing{width:auto;padding:0 10px;gap:4px;font-weight:600;white-space:nowrap;color:#4ade80;background:rgba(34,197,94,.1);border-color:rgba(34,197,94,.3)}
@@ -265,7 +289,17 @@ body.light .cl-peringatan{color:#b91c1c}
   body.pc-chat #chat-panel{display:flex!important;width:100%}
   body.pc-info #case-board{display:flex!important;position:absolute;inset:0;width:100%!important;min-width:0!important;z-index:5;border-left:none}
   #btn-kembali,#btn-info,#btn-info-tutup{display:inline-flex}
-  #chat-header{padding:8px 10px;gap:8px}
+  /* Header chat di HP: baris 1 = kembali, foto, nama + nomor; baris 2 = status + tombol */
+  #chat-header{padding:8px 10px;gap:8px;flex-wrap:wrap;row-gap:8px}
+  #chat-header .ch-info{flex:1 1 calc(100% - 100px)!important}
+  #chat-header .ch-name,#chat-header .ch-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #chat-header .ch-sub{display:block}
+  #chat-header .ch-sub .ch-live{display:inline-block;vertical-align:middle;margin-right:4px}
+  #ch-status-area{flex:1 1 0;min-width:0}
+  #ch-status-area .ch-status-badge{display:inline-block;max-width:100%;white-space:normal;line-height:1.35}
+  #chat-header .ch-acts{margin-left:auto;flex-shrink:0}
+  #chat-header .act-btn{width:34px;height:34px}
+  #chat-header .act-closing{width:auto}
   .input-tools{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none}
   .input-tools::-webkit-scrollbar{display:none}
   .input-tools .tool-pill{flex-shrink:0}
