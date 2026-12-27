@@ -4,9 +4,10 @@
 <meta charset="UTF-8">
 <link rel="icon" type="image/png" href="img/logo-adsy.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Produk Digital · Botwa Digital</title>
+<title>Katalog & SOP · Botwa Digital</title>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/botwa-ui.css">
+<link rel="stylesheet" href="css/botwa-hal.css">
 <link rel="stylesheet" href="css/botwa-digital.css">
 </head>
 <body>
@@ -18,13 +19,20 @@
 <div class="main-content">
   <div class="page-header">
     <div>
-      <h1>📦 Produk Digital</h1>
-      <p>Paket, link ebook dan konfigurasi AI per nomor WA</p>
+      <h1>📋 Katalog & SOP</h1>
+      <p>Kelola produk digital dan SOP CS AI per produk</p>
     </div>
     <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" title="Ganti tema">🌙</button>
   </div>
 
-  <div class="page-body">
+  <div class="kb-layout">
+    <div class="kb-nav" role="tablist" aria-label="Menu katalog">
+      <button class="kb-nav-item active" type="button" role="tab" data-kb="produk"><span class="ni">📦</span> Katalog Produk</button>
+      <button class="kb-nav-item" type="button" role="tab" data-kb="sop"><span class="ni">📋</span> SOP CS & Follow Up</button>
+    </div>
+    <div class="kb-content">
+      <div id="banner-slot" style="padding:16px 24px 0"></div>
+      <div class="kb-section active" id="sec-produk">
     <div class="section-action">
       <div>
         <div class="section-title">Katalog Produk Digital</div>
@@ -40,6 +48,19 @@
     </div>
 
     <div class="prod-grid" id="prod-grid"><div class="empty">Memuat produk...</div></div>
+      </div>
+      <div class="kb-section" id="sec-sop">
+        <div class="section-action">
+          <div>
+            <div class="section-title">SOP CS & Follow Up</div>
+            <div class="section-desc">Persona, pengetahuan produk dan aturan follow-up yang dipakai CS AI tiap produk</div>
+          </div>
+          <a class="btn btn-sm" href="followup.html">🔔 Lihat Follow-up ↗</a>
+        </div>
+        <div class="info-box">Follow-up otomatis: maksimal 1x sehari, maksimal 3 hari, setelah lead diam 2 jam. Nyala/mati per produk di bawah atau di halaman Follow-up.</div>
+        <div id="sop-list"><div class="empty">Memuat SOP...</div></div>
+      </div>
+    </div>
   </div>
 </div>
 </div>
@@ -247,7 +268,39 @@
     catch (err) { toast(err.message, true); }
   };
 
-  async function muat() { $('tambah').hidden = !isOwner(); produk = await api('/api/products'); gambarGrid(); }
+  // ── SOP per produk ──
+  function gambarSOP() {
+    $('sop-list').innerHTML = produk.length ? produk.map(x => `<div class="sop-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+        <div><h4>${esc(x.nama)} <span class="${x.aktif ? 'badge-aktif' : 'badge-nonaktif'}">${x.aktif ? 'Aktif' : 'Nonaktif'}</span></h4>
+          <div class="sop-meta">CS: <b>${esc(x.persona_cs_nama || '-')}</b> · Gaya: ${esc(x.persona_cs_gaya || '-')}</div></div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <label class="toggle-wrap" title="Follow-up otomatis"><span class="toggle"><input type="checkbox" data-fu="${esc(x.id)}" ${x.followup_aktif !== false ? 'checked' : ''} ${isOwner() ? '' : 'disabled'} aria-label="Follow-up ${esc(x.nama)}"><span class="toggle-slider"></span></span><span class="sop-meta" style="margin:0">Follow-up</span></label>
+          <button class="btn btn-sm" type="button" data-sop="${esc(x.id)}">${isOwner() ? '✏️ Edit SOP' : '👁 Lihat'}</button>
+        </div>
+      </div>
+      <div class="sop-isi">${x.product_knowledge ? esc(x.product_knowledge) : '<i>Pengetahuan produk belum diisi. Klik Edit SOP untuk menambahkan info yang perlu dijawab CS AI.</i>'}</div>
+    </div>`).join('') : '<div class="empty">Belum ada produk. Tambah dulu di Katalog Produk.</div>';
+  }
+  $('sop-list').addEventListener('click', e => {
+    const b = e.target.closest('[data-sop]'); if (!b) return;
+    bukaModal(produk.find(x => x.id === b.dataset.sop)); pindahTab('ai');
+  });
+  $('sop-list').addEventListener('change', async e => {
+    const c = e.target.closest('[data-fu]'); if (!c) return;
+    try {
+      await api('/api/dashboard', { method: 'POST', body: { action: 'followup-produk', product_id: c.dataset.fu, aktif: c.checked } });
+      const x = produk.find(y => y.id === c.dataset.fu); if (x) x.followup_aktif = c.checked;
+      toast(c.checked ? 'Follow-up dinyalakan' : 'Follow-up dimatikan');
+    } catch (x) { c.checked = !c.checked; toast(x.message, true); }
+  });
+  document.querySelector('.kb-nav').addEventListener('click', e => {
+    const b = e.target.closest('[data-kb]'); if (!b) return;
+    document.querySelectorAll('.kb-nav-item').forEach(x => x.classList.toggle('active', x === b));
+    document.querySelectorAll('.kb-section').forEach(x => x.classList.toggle('active', x.id === 'sec-' + b.dataset.kb));
+  });
+
+  async function muat() { $('tambah').hidden = !isOwner(); produk = await api('/api/products'); gambarGrid(); gambarSOP(); }
   mulai(muat);
 }
 </script>

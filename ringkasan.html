@@ -5,9 +5,10 @@
 <link rel="icon" type="image/png" href="img/logo-adsy.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Ringkasan · Botwa Digital</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/botwa-ui.css">
-<link rel="stylesheet" href="css/dash.css">
+<link rel="stylesheet" href="css/botwa-hal.css">
 <link rel="stylesheet" href="css/botwa-digital.css">
 </head>
 <body>
@@ -16,71 +17,126 @@
 <div class="app-layout">
 <div id="sidebar"></div>
 <div class="main-content">
-  <div class="ph">
-    <div class="ph-left"><h1>Ringkasan</h1><p>Lead, closing dan omset produk digital</p></div>
-    <div class="ph-right"><select class="ctrl2" id="hari" aria-label="Periode"><option value="1">Hari ini</option><option value="7">7 hari</option><option value="14">14 hari</option><option value="30" selected>30 hari</option><option value="90">90 hari</option></select><button class="icon-btn2" type="button" id="refresh">↻ Refresh</button><button class="icon-btn2" type="button" id="theme-btn" onclick="toggleTheme()" title="Ganti tema">🌙</button></div>
-  </div>
-  <div id="banner-slot"></div>
-  <div class="stat-row lima">
-    <div class="sc blue"><div class="sc-icon blue">📩</div><div class="sc-body"><div class="sc-label">Lead</div><div class="sc-num" id="st-lead">0</div><div class="sc-sub" id="st-lead-sub">percakapan baru</div></div></div><div class="sc green"><div class="sc-icon green">🏆</div><div class="sc-body"><div class="sc-label">Closing</div><div class="sc-num" id="st-closing">0</div><div class="sc-sub" id="st-closing-sub">order ACC</div></div></div><div class="sc purple"><div class="sc-icon purple">📈</div><div class="sc-body"><div class="sc-label">Closing Rate</div><div class="sc-num" id="st-rate">0</div><div class="sc-sub" id="st-rate-sub">closing / lead</div></div></div><div class="sc yellow"><div class="sc-icon yellow">💰</div><div class="sc-body"><div class="sc-label">Omset</div><div class="sc-num" id="st-omset">0</div><div class="sc-sub" id="st-omset-sub">dari order ACC</div></div></div><div class="sc red"><div class="sc-icon red">⚠️</div><div class="sc-body"><div class="sc-label">Eskalasi</div><div class="sc-num" id="st-esc">0</div><div class="sc-sub" id="st-esc-sub">perlu ditangani</div></div></div>
-  </div>
-  <div class="grid2">
-    <div class="tc">
-      <div class="tc-hdr"><div class="tc-hdr-left"><div class="tc-hdr-icon">📊</div><div><div class="tc-hdr-title">Lead vs Closing per hari</div><div class="tc-hdr-sub" id="chart-sub">—</div></div></div></div>
-      <div class="chart" id="chart"></div>
-      <div class="chart-axis" id="chart-axis"></div>
-      <div class="legend"><span><i style="background:rgba(59,130,246,.55)"></i>Lead</span><span><i style="background:#22c55e"></i>Closing</span></div>
+  <div id="top-header">
+    <div class="th-left">
+      <h1>Ringkasan</h1>
+      <p id="header-sub">Statistik lead, closing dan omset produk digital</p>
     </div>
-    <div class="tc">
-      <div class="tc-hdr"><div class="tc-hdr-left"><div class="tc-hdr-icon">🔻</div><div><div class="tc-hdr-title">Funnel</div><div class="tc-hdr-sub">Lead → ebook gratis → order → ACC</div></div></div></div>
-      <div class="funnel" id="funnel"></div>
-      <div class="tc-hdr" style="border-top:1px solid var(--border)"><div class="tc-hdr-left"><div class="tc-hdr-icon">📣</div><div><div class="tc-hdr-title">Sumber lead</div></div></div></div>
-      <div class="funnel" id="sumber"></div>
+    <div class="th-right">
+      <div id="drp-root"></div>
+      <button class="btn-sm2" type="button" id="refresh" title="Muat ulang">↻</button>
+      <div class="th-notif" id="theme-btn" role="button" tabindex="0" onclick="toggleTheme()" title="Ganti tema">🌙</div>
     </div>
   </div>
-  <div class="grid2">
-    <div class="tc">
-      <div class="tc-hdr"><div class="tc-hdr-left"><div class="tc-hdr-icon">📦</div><div><div class="tc-hdr-title">Per produk</div></div></div><a class="btn-console" href="percakapan.html">Buka Percakapan ↗</a></div>
-      <div class="tc-wrap"><table><thead><tr><th>Produk</th><th>Lead</th><th>Closing</th><th>Closing rate</th><th>Omset</th></tr></thead><tbody id="tb-produk"></tbody></table></div>
+
+  <div id="page-body">
+    <div id="banner-slot"></div>
+    <div class="stat-grid" id="stat-grid">
+      <div class="stat-box"><div class="s-lbl">Memuat...</div><div class="s-num">—</div></div>
     </div>
-    <div class="tc">
-      <div class="tc-hdr"><div class="tc-hdr-left"><div class="tc-hdr-icon">⭐</div><div><div class="tc-hdr-title">Paket terlaris</div></div></div></div>
-      <div class="tc-wrap"><table><thead><tr><th>Paket</th><th>Closing</th><th>Omset</th></tr></thead><tbody id="tb-paket"></tbody></table></div>
+
+    <div class="chart-card">
+      <div class="chart-hdr">
+        <h3 id="chart-title">Closing 7 hari terakhir</h3>
+        <div class="chart-total">total <span id="chart-total-num">—</span></div>
+      </div>
+      <canvas id="bar-chart" height="80" aria-label="Grafik closing per hari" role="img"></canvas>
+    </div>
+
+    <div class="grid-2">
+      <div class="chart-card">
+        <div class="chart-hdr"><h3>🔻 Funnel</h3><div class="chart-total">lead → ebook gratis → order → ACC</div></div>
+        <div id="funnel"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-hdr"><h3>📣 Sumber lead</h3></div>
+        <div id="sumber"></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="chart-card">
+        <div class="chart-hdr"><h3>📦 Per produk</h3><a class="lnk" href="percakapan.html">Buka Percakapan ↗</a></div>
+        <div class="tbl-wrap"><table><thead><tr><th>Produk</th><th>Lead</th><th>Closing</th><th>Rate</th><th>Omset</th></tr></thead><tbody id="tb-produk"></tbody></table></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-hdr"><h3>⭐ Paket terlaris</h3></div>
+        <div class="tbl-wrap"><table><thead><tr><th>Paket</th><th>Closing</th><th>Omset</th></tr></thead><tbody id="tb-paket"></tbody></table></div>
+      </div>
     </div>
   </div>
 </div>
 </div>
 <script src="js/theme.js"></script>
 <script src="js/admin.js"></script>
+<script src="js/drp.js"></script>
 <script>
 {
   nav('ringkasan.html');
   const $ = id => document.getElementById(id);
-  const telp = n => { const s = String(n || ''); return s.startsWith('62') ? '0' + s.slice(2) : s || '—'; };
-  const custCell = (nama, wa, sub) => `<div class="cust-cell"><div class="c-av" style="background:${warnaAvatar(nama || wa)}">${esc(inisial(nama || wa))}</div><div><div class="c-name">${esc(nama || telp(wa))}</div><div class="c-role">${esc(sub || telp(wa))}</div></div></div>`;
-  $('hari').onchange = () => muat().catch(e => toast(e.message, true));
+  const fmtRp = n => n >= 1e9 ? 'Rp ' + (n / 1e9).toFixed(1) + 'M' : n >= 1e6 ? 'Rp ' + (n / 1e6).toFixed(1) + 'jt' : rp(n);
+  const grafik = {};
+  const gelap = () => !document.body.classList.contains('light');
+
+  function spark(id, data, warna) {
+    if (!window.Chart || !$(id)) return;
+    grafik[id]?.destroy();
+    grafik[id] = new Chart($(id), {
+      type: 'line',
+      data: { labels: data.map((_, i) => i), datasets: [{ data, borderColor: warna, borderWidth: 1.5, tension: .4, fill: true, backgroundColor: warna.replace('rgb', 'rgba').replace(')', ', .1)'), pointRadius: 0 }] },
+      options: { plugins: { legend: { display: false }, tooltip: { enabled: false } }, scales: { x: { display: false }, y: { display: false, beginAtZero: true } }, animation: false },
+    });
+  }
+
+  function barisFunnel(list, total) {
+    return list.map(([l, v]) => `<div class="funnel-row"><div class="lbl">${l}</div><div class="track"><div class="fill" style="width:${total ? Math.min(100, v / total * 100) : 0}%"></div></div><div class="val">${v}</div></div>`).join('');
+  }
+
+  const drp = pasangDRP('drp-root', { hari: 7, onTerapkan: () => muat().catch(e => toast(e.message, true)) });
+
   async function muat() {
-    const s = await api('/api/dashboard?aksi=stats&' + qsDasar(rentangHari(+$('hari').value)));
-    $('st-lead').textContent = s.lead; $('st-closing').textContent = s.closing; $('st-rate').textContent = s.closing_rate + '%';
-    $('st-omset').textContent = rp(s.omset); $('st-omset').style.fontSize = '20px'; $('st-esc').textContent = s.eskalasi;
-    $('st-closing-sub').textContent = `${s.menunggu_qc} menunggu QC · ${s.ditolak} ditolak`;
-    $('st-lead-sub').textContent = `${s.sesi_aktif} sesi aktif 24 jam`;
-    const max = Math.max(1, ...s.per_hari.map(h => Math.max(h.lead, h.closing)));
-    $('chart').innerHTML = s.per_hari.map(h => `<div class="bar-col"><div class="tip">${esc(h.tgl)} · ${h.lead} lead · ${h.closing} closing · ${rp(h.omset)}</div>
-      <div style="display:flex;gap:2px;align-items:flex-end;height:100%;width:100%;justify-content:center">
-      <div class="bar" style="height:${h.lead / max * 100}%"></div><div class="bar cl" style="height:${h.closing / max * 100}%"></div></div></div>`).join('');
-    const ph = s.per_hari;
-    $('chart-axis').innerHTML = ph.length ? `<span>${esc(ph[0].tgl)}</span><span>${esc(ph[ph.length - 1].tgl)}</span>` : '';
-    $('chart-sub').textContent = `${ph.length} hari · total ${s.lead} lead, ${s.closing} closing`;
+    const r = drp.rentang();
+    const s = await api('/api/dashboard?aksi=stats&' + drp.qs());
+    const fmt = d => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    $('header-sub').textContent = `${fmt(r.dari)} — ${fmt(r.sampai)}`;
+    const ph = s.per_hari.slice(-7);
+    $('stat-grid').innerHTML = `
+      <div class="stat-box blue"><div class="s-lbl">📩 Lead</div><div class="s-num">${s.lead}</div><div class="s-sub">${s.sesi_aktif} sesi aktif 24 jam</div><div class="s-spark"><canvas id="sp-lead" height="36"></canvas></div></div>
+      <div class="stat-box green"><div class="s-lbl">✅ Total closing</div><div class="s-num">${s.closing}</div><div class="s-sub">${s.menunggu_qc} menunggu QC · ${s.ditolak} ditolak</div><div class="s-spark"><canvas id="sp-closing" height="36"></canvas></div></div>
+      <div class="stat-box purple"><div class="s-lbl">💰 Nilai closing</div><div class="s-num" style="font-size:${s.omset >= 1e7 ? '17px' : '22px'}">${fmtRp(s.omset)}</div><div class="s-sub">total nilai</div><div class="s-spark"><canvas id="sp-omset" height="36"></canvas></div></div>
+      <div class="stat-box yellow"><div class="s-lbl">⚠️ Eskalasi</div><div class="s-num" style="color:${s.eskalasi > 0 ? '#f59e0b' : '#22c55e'}">${s.eskalasi}</div><div class="s-sub">${s.eskalasi > 0 ? 'butuh perhatian' : 'semua aman'}</div></div>
+      <div class="stat-box green"><div class="s-lbl">📈 Konversi</div><div class="s-num">${s.closing_rate}%</div><div class="s-sub">closing / lead</div><div class="s-spark"><canvas id="sp-rate" height="36"></canvas></div></div>`;
+    spark('sp-lead', ph.map(h => h.lead), 'rgb(59,130,246)');
+    spark('sp-closing', ph.map(h => h.closing), 'rgb(34,197,94)');
+    spark('sp-omset', ph.map(h => h.omset), 'rgb(167,139,250)');
+    spark('sp-rate', ph.map(h => h.lead ? Math.round(h.closing / h.lead * 100) : 0), 'rgb(34,197,94)');
+
+    const n = s.per_hari.length;
+    $('chart-title').textContent = r.hari === 1 ? 'Closing hari ini' : `Closing ${n} hari`;
+    $('chart-total-num').textContent = s.closing;
+    if (window.Chart) {
+      grafik.bar?.destroy();
+      const tick = gelap() ? '#475569' : '#94a3b8';
+      grafik.bar = new Chart($('bar-chart'), {
+        type: 'bar',
+        data: {
+          labels: s.per_hari.map(h => new Date(h.tgl + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })),
+          datasets: [{ data: s.per_hari.map(h => h.closing), backgroundColor: s.per_hari.map(h => h.closing ? 'rgba(34,197,94,.8)' : 'rgba(34,197,94,.15)'), borderRadius: 5, borderSkipped: false }],
+        },
+        options: {
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.raw} closing · ${s.per_hari[c.dataIndex].lead} lead · ${rp(s.per_hari[c.dataIndex].omset)}` } } },
+          scales: { y: { beginAtZero: true, ticks: { stepSize: 1, color: tick }, grid: { color: gelap() ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.06)' } }, x: { grid: { display: false }, ticks: { color: tick, font: { size: 11 } } } },
+        },
+      });
+    }
+
     const order = s.closing + s.menunggu_qc + s.ditolak;
-    const fn = [['Lead', s.lead], ['Dapat ebook gratis', s.gratis], ['Order masuk', order], ['ACC (closing)', s.closing]];
-    $('funnel').innerHTML = fn.map(([l, v]) => `<div class="funnel-row"><div class="lbl">${l}</div><div class="track"><div class="fill" style="width:${s.lead ? Math.min(100, v / s.lead * 100) : 0}%"></div></div><div class="val">${v}</div></div>`).join('');
-    const sm = [['Iklan CTWA', s.sumber.ctwa], ['Form order', s.sumber.form], ['Chat langsung', s.sumber.inbound]];
-    $('sumber').innerHTML = sm.map(([l, v]) => `<div class="funnel-row"><div class="lbl">${l}</div><div class="track"><div class="fill" style="width:${s.lead ? v / s.lead * 100 : 0}%"></div></div><div class="val">${v}</div></div>`).join('');
-    $('tb-produk').innerHTML = s.per_produk.length ? s.per_produk.map(p => `<tr><td class="num-cell">${esc(p.nama)}</td><td>${p.lead}</td><td>${p.closing}</td><td>${p.closing_rate}%</td><td class="num-cell">${rp(p.omset)}</td></tr>`).join('')
-      : '<tr><td colspan="5" class="empty-cell"><p>Belum ada produk. Tambah di Katalog & SOP.</p></td></tr>';
-    $('tb-paket').innerHTML = s.per_paket.length ? s.per_paket.map(p => `<tr><td class="num-cell">${esc(p.paket)}</td><td>${p.closing}</td><td class="num-cell">${rp(p.omset)}</td></tr>`).join('')
-      : '<tr><td colspan="3" class="empty-cell"><p>Belum ada closing di periode ini.</p></td></tr>';
+    $('funnel').innerHTML = barisFunnel([['Lead', s.lead], ['Dapat ebook gratis', s.gratis], ['Order masuk', order], ['ACC (closing)', s.closing]], s.lead);
+    $('sumber').innerHTML = barisFunnel([['Iklan CTWA', s.sumber.ctwa], ['Form order', s.sumber.form], ['Chat langsung', s.sumber.inbound]], s.lead);
+    $('tb-produk').innerHTML = s.per_produk.length ? s.per_produk.map(p => `<tr><td class="c-nm">${esc(p.nama)}</td><td>${p.lead}</td><td>${p.closing}</td><td>${p.closing_rate}%</td><td>${rp(p.omset)}</td></tr>`).join('')
+      : '<tr><td colspan="5" class="empty-cell">Belum ada produk. Tambah di Katalog & SOP.</td></tr>';
+    $('tb-paket').innerHTML = s.per_paket.length ? s.per_paket.map(p => `<tr><td class="c-nm">${esc(p.paket)}</td><td>${p.closing}</td><td>${rp(p.omset)}</td></tr>`).join('')
+      : '<tr><td colspan="3" class="empty-cell">Belum ada closing di periode ini.</td></tr>';
   }
   $('refresh').onclick = () => muat().catch(e => toast(e.message, true));
   window.addEventListener('produkGanti', () => muat().catch(e => toast(e.message, true)));
