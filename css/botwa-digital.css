@@ -171,3 +171,9 @@ body.light .wa-qr-area{border-color:#bfdbfe}
 .pdf-item .btn[disabled]{opacity:.35;cursor:default}
 #g-pdfs input{width:auto;font-size:12px;padding:6px 8px}
 body.light .pdf-lbl{color:#475569}
+
+/* Nomor WA dipakai banyak produk */
+.wa-tambah{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px}
+.wa-tambah input{flex:1;min-width:180px}
+.wa-sub-judul{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#94a3b8;margin:16px 0 6px}
+.wa-pilih{max-width:220px;padding:6px 8px;border-radius:8px}

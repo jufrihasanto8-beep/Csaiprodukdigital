@@ -6,12 +6,14 @@
  *  - Lead CTWA baru            → bot sapa + kirim link ebook gratis (kalau diaktifkan di produk)
  *  - Mau beli                  → [KIRIM_LINK_ORDER] → sistem kirim link form order ADSY
  *  - Sudah order di order ADSY → order dicari lewat nomor WA, bot bilang pembayaran sedang dicek
+ *  - Satu nomor banyak produk  → produk dipilih lewat api/_lib/rute.js (iklan CTWA → percakapan → order → AI tanya)
  */
 const crypto = require('crypto');
 const { sbGet, sbPost, sbPatch, normalizeWA, bacaBody } = require('./_lib/helpers');
 const { resolveAI, callClaude } = require('./_lib/ai');
-const { cariAtauBuatCustomer, cariAtauBuatPercakapan, updateState, simpanPesan, tandaiPesanTerakhir, riwayatAI } = require('./_lib/customer');
-const { buildPrompt } = require('./_lib/prompt');
+const { cariAtauBuatCustomer, updateState, simpanPesan, tandaiPesanTerakhir, riwayatAI } = require('./_lib/customer');
+const { buildPrompt, buildPromptPilih } = require('./_lib/prompt');
+const { kandidatProduk, pilihPercakapan, tetapkanProduk } = require('./_lib/rute');
 const { bacaPenanda, hapusPenanda } = require('./_lib/markers');
 const { linkAman, gratisSiap } = require('./_lib/paket');
 const { kirimTeks } = require('./_lib/send');
@@ -48,15 +50,18 @@ module.exports = async (req, res) => {
       if (dobel.length) return res.status(200).json({ ok: true, skipped: 'duplicate' });
     }
 
-    const [product] = await sbGet('products', `?wa_session_id=eq.${encodeURIComponent(sessionId)}&aktif=eq.true&limit=1`);
-    if (!product) return res.status(200).json({ ok: false, reason: 'produk_tidak_ditemukan' });
+    const { workspaceId: W, produk: kandidat } = await kandidatProduk(sessionId);
+    if (!kandidat.length) return res.status(200).json({ ok: false, reason: 'produk_tidak_ditemukan' });
     // Workspace pending / suspend: tidak ada AI, tidak ada kirim WA
-    const ws = await ambilWorkspace(product.workspace_id);
+    const ws = await ambilWorkspace(W);
     if (!wsAktif(ws)) return res.status(200).json({ ok: false, reason: 'workspace_tidak_aktif' });
 
-    const customer = await cariAtauBuatCustomer(product.workspace_id, wa_number, body.push_name || null, reply_jid);
+    const customer = await cariAtauBuatCustomer(W, wa_number, body.push_name || null, reply_jid);
     const isCTWA = !!(referral?.ad_id || referral?.headline);
-    const { conv, baru: convBaru } = await cariAtauBuatPercakapan(product.workspace_id, customer.id, product.id, isCTWA ? 'ctwa' : 'inbound');
+    const pilih = await pilihPercakapan({ W, kandidat, customer, referral, sumber: isCTWA ? 'ctwa' : 'inbound' });
+    let { product, conv } = pilih;
+    const convBaru = pilih.baru;
+    let pasti = pilih.pasti;
     if (isCTWA && conv.sumber === 'inbound') {
       await sbPatch('conversations', `?id=eq.${conv.id}`, { sumber: 'ctwa' }).catch(() => {});
       conv.sumber = 'ctwa';
@@ -92,16 +97,16 @@ module.exports = async (req, res) => {
     if (messageType === 'image') catatan = '\n\n[SISTEM] Customer mengirim gambar. Kamu tidak bisa melihatnya; tanya dengan sopan maksud gambarnya.';
     else if (messageType !== 'text' && !message) catatan = `\n\n[SISTEM] Customer mengirim ${messageType}. Minta dengan sopan untuk diketik saja.`;
 
-    const ai = resolveAI(product);
+    const ai = resolveAI(pasti ? product : kandidat[0]);
     if (!ai.key) {
       console.error('[webhook] ANTHROPIC_KEY / ai_api_key belum diset');
       return res.status(200).json({ ok: false, reason: 'ai_key_kosong' });
     }
 
     // Lead CTWA pertama kali → link ebook gratis otomatis
-    const gratisOtomatis = conv.sumber === 'ctwa' && product.gratis_otomatis_ctwa
+    const gratisOtomatis = pasti && conv.sumber === 'ctwa' && product.gratis_otomatis_ctwa
       && gratisSiap(product) && !state.gratis_terkirim_at && !state.awaiting_qc;
-    let prompt = buildPrompt(product, customer, conv) + catatan;
+    let prompt = (pasti ? buildPrompt(product, customer, conv) : buildPromptPilih(kandidat, customer, conv)) + catatan;
     if (gratisOtomatis) {
       prompt += `\n\n[SISTEM] Setelah balasanmu, sistem otomatis mengirim ebook gratis "${product.ebook_gratis.judul}". Sapa customer, bilang hadiahnya dikirim sekarang, lalu tanya mau jualan atau masak di rumah. Jangan tulis [KIRIM_GRATIS].`;
     }
@@ -114,6 +119,21 @@ module.exports = async (req, res) => {
     const tanda = bacaPenanda(jawaban);
     const teks = hapusPenanda(jawaban);
     const patch = {};
+
+    // Nomor banyak produk: AI sudah tahu customer maksudnya produk yang mana
+    if (!pasti) {
+      const dipilih = tanda.produk ? kandidat[tanda.produk - 1] : null;
+      if (dipilih) {
+        conv = await tetapkanProduk(conv, dipilih);
+        product = dipilih;
+        pasti = true;
+        patch.produk_pasti = true;
+        await simpanPesan(conv.id, 'sistem', `Produk percakapan: ${dipilih.nama} (dari obrolan)`);
+      } else {
+        // Tanpa produk yang jelas, tidak ada link order / ebook gratis
+        tanda.kirimGratis = false; tanda.linkOrder = false;
+      }
+    }
 
     if (teks) {
       await kirimTeks(sessionId, jid, teks);

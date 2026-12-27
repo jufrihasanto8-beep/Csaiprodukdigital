@@ -44,4 +44,37 @@ ${konteks ? `\nKONTEKS PERCAKAPAN INI${konteks}` : ''}
 Nama customer: ${customer?.nama || '(belum tahu)'}${customer?.catatan ? `\nCatatan tim tentang customer ini: ${String(customer.catatan).slice(0, 500)}` : ''}`;
 }
 
-module.exports = { buildPrompt };
+/**
+ * Nomor dipakai beberapa produk dan belum ketahuan customer mau yang mana.
+ * AI menjawab, menebak dari obrolan atau bertanya, lalu menulis [PRODUK:n] begitu jelas.
+ */
+function buildPromptPilih(kandidat, customer, conv) {
+  const utama = kandidat[0] || {};
+  const csNama = utama.persona_cs_nama || 'Sari';
+  const gaya = utama.persona_cs_gaya || 'ramah dan membantu';
+  const daftar = kandidat.map((p, i) => {
+    const kn = String(p.product_knowledge || '').replace(/\s+/g, ' ').trim().slice(0, 600);
+    const gratis = p.ebook_gratis?.judul ? `\n   Ebook gratis: "${p.ebook_gratis.judul}"` : '';
+    return `${i + 1}. ${p.nama}\n   ${kn || '(belum ada product knowledge)'}\n   Paket:\n${(formatPaket(p) || '(paket belum diisi)').split('\n').map(l => '   ' + l).join('\n')}${gratis}`;
+  }).join('\n\n');
+
+  return `Kamu adalah ${csNama}, CS WhatsApp untuk beberapa produk digital (ebook). Gaya bicara: ${gaya}. Bahasa Indonesia santai, sapa "kak", pesan pendek (maks 3–4 kalimat), emoji secukupnya.
+
+NOMOR INI MELAYANI PRODUK BERIKUT
+${daftar}
+
+Produk DIGITAL: ebook dikirim lewat WhatsApp. TIDAK ADA pengiriman barang, alamat, ongkir, kurir atau COD. Jangan pernah tanya alamat.
+
+TUGAS PERTAMA
+Belum jelas customer ini tertarik produk yang mana. Jawab sapaan atau pertanyaannya. Tebak dari obrolan kalau sudah jelas; kalau masih ragu, tanyakan dengan ramah produk mana yang dimaksud dan sebut pilihannya.
+Begitu jelas produk yang mana, tulis [PRODUK:n] di akhir balasan (n = nomor produk di daftar). Setelah ada [PRODUK:n] di balasan yang sama, kamu boleh menulis [KIRIM_GRATIS] (kalau produk itu punya ebook gratis dan customer mau) atau [KIRIM_LINK_ORDER] (kalau customer mau beli / tanya cara bayar). TANPA [PRODUK:n] jangan tulis penanda lain.
+
+ATURAN
+- Penanda hanya di akhir balasan, tidak dijelaskan ke customer.
+- Kalau customer jelas tidak jadi beli, tulis [BATAL].
+- JANGAN tulis rekening, nomor atau link apa pun sendiri; link dikirim sistem.
+- Jangan mengarang harga, diskon, bonus atau paket di luar daftar. Jangan janji potongan.
+${conv?.sumber === 'ctwa' ? '- Customer datang dari iklan Click-to-WhatsApp.\n' : ''}Nama customer: ${customer?.nama || '(belum tahu)'}${customer?.catatan ? `\nCatatan tim tentang customer ini: ${String(customer.catatan).slice(0, 500)}` : ''}`;
+}
+
+module.exports = { buildPrompt, buildPromptPilih };

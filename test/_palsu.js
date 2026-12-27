@@ -15,7 +15,7 @@ const DEFAULT = {
 // unik: string = 1 kolom, array = gabungan kolom (sama dengan index di migrasi)
 const UNIK = {
   orders: [['workspace_id', 'orderadsy_id']], customers: [['workspace_id', 'wa_number']],
-  products: [['workspace_id', 'kode_orderadsy'], 'wa_session_id'],
+  products: [['workspace_id', 'kode_orderadsy']], wa_nomor: ['session_id'],
   users: ['email'], workspace_members: ['user_id'], sessions: ['token_hash'], workspaces: ['order_secret_hash'],
 };
 
@@ -32,7 +32,7 @@ function dbPalsu() {
     workspaces: [{ id: WS_ADSY, nama: 'ADSY', status: 'aktif' }],
     users: [], workspace_members: [], sessions: [],
     products: [PRODUK_ADSY()],
-    customers: [], conversations: [], conv_messages: [], orders: [], followup_log: [],
+    customers: [], conversations: [], conv_messages: [], orders: [], followup_log: [], wa_nomor: [],
   };
   let n = 0, aiJawab = [], vpsMati = false, dokMati = false;
   const kirim = [], aiPrompt = [];

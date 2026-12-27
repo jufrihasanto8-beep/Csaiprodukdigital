@@ -54,16 +54,23 @@
       </div>
       <div class="settings-section" id="sec-wa">
         <div class="section-title">📱 Connect WhatsApp</div>
-        <div class="section-desc">Hubungkan nomor WhatsApp untuk tiap produk.</div>
+        <div class="section-desc">Hubungkan nomor WhatsApp sekali, lalu pakai untuk satu atau banyak produk.</div>
     <div class="ws-card" id="card-wa" hidden>
-      <p class="section-desc">Satu produk = satu nomor WhatsApp. Klik Hubungkan WA, lalu scan QR dari HP: WhatsApp → Perangkat tertaut → Tautkan perangkat. Chat yang masuk ke nomor itu dijawab CS AI produknya.</p>
+      <p class="section-desc">Tambah nomor, lalu scan QR dari HP: WhatsApp → Perangkat tertaut → Tautkan perangkat. Setelah itu pilih nomornya di tiap produk, tanpa scan lagi. Kalau satu nomor dipakai beberapa produk, bot memilih produknya dari ID iklan CTWA, order form, atau obrolan.</p>
       <div id="wa-peringatan" class="hint" hidden></div>
+      <form class="wa-tambah" id="wa-tambah" hidden>
+        <input id="wa-label" maxlength="60" placeholder="Nama nomor, mis. CS Ebook 1">
+        <button class="btn-primary" type="submit" id="wa-tambah-btn">+ Tambah Nomor WA</button>
+      </form>
+      <div class="wa-sub-judul">Nomor WhatsApp</div>
       <div id="wa-list"><div class="hint">Memuat status WA...</div></div>
       <div class="wa-qr-area" id="wa-qr-area" hidden>
         <div class="wa-qr-judul">Scan QR untuk <b id="wa-qr-prod"></b></div>
         <div class="wa-qr-box" id="wa-qr-box"></div>
         <div class="wa-qr-aksi"><button class="btn" type="button" id="wa-qr-tutup">Batal</button></div>
       </div>
+      <div class="wa-sub-judul">Produk & nomor WA</div>
+      <div id="wa-produk"></div>
     </div>
       </div>
       <div class="settings-section" id="sec-secret">
@@ -143,52 +150,87 @@
   }
 
 
-  /* ── Hubungkan WA (per produk) ─────────────────────────── */
+  /* ── Nomor WA (sekali scan, dipakai banyak produk) ───────── */
   const LABEL_WA = { connected: 'Terhubung', connecting: 'Menghubungkan...', qr_ready: 'Menunggu scan QR', reconnecting: 'Menyambung ulang...',
-    logged_out: 'Logout dari HP', not_found: 'Belum terhubung', belum: 'Belum terhubung', error: 'Server WA bermasalah' };
-  const KELAS_WA = { connected: 'aktif', connecting: 'pending', qr_ready: 'pending', reconnecting: 'pending', error: 'suspend', logged_out: 'suspend' };
-  let qrProduk = null, qrTimer = null, qrMulai = 0;
+    logged_out: 'Terputus', not_found: 'Terputus', belum: 'Belum terhubung', error: 'Server WA bermasalah' };
+  const KELAS_WA = { connected: 'aktif', connecting: 'pending', qr_ready: 'pending', reconnecting: 'pending', error: 'suspend', logged_out: 'suspend', not_found: 'suspend' };
+  let qrNomor = null, qrTimer = null, qrMulai = 0, dataWA = null;
+  const namaNomor = n => n.label || (n.nomor ? '+' + n.nomor : 'Nomor WA');
 
   async function muatWA() {
     let d;
     try { d = await api('/api/wa?aksi=status'); }
     catch (e) { $('wa-list').innerHTML = `<div class="hint">Gagal memuat status WA: ${esc(e.message)}</div>`; return; }
+    dataWA = d;
     $('wa-peringatan').hidden = d.gateway_siap;
     $('wa-peringatan').textContent = d.gateway_siap ? '' : 'Server WA belum disambungkan ke dashboard ini (BAILEYS_URL dan WEBHOOK_SECRET di Vercel belum diisi).';
-    if (!d.produk.length) { $('wa-list').innerHTML = '<div class="hint">Belum ada produk. Tambah produk dulu di Katalog & SOP.</div>'; return; }
-    $('wa-list').innerHTML = d.produk.map(p => {
-      const conn = p.status === 'connected';
-      const ket = conn ? `+${esc(p.nomor || '')}` : esc(LABEL_WA[p.status] || p.status);
-      const tombol = !d.bisa_ubah ? '' : conn
-        ? `<button class="btn-danger" type="button" data-putus="${esc(p.id)}" data-nama="${esc(p.nama)}">Putuskan</button>`
-        : `<button class="btn-primary" type="button" data-hubung="${esc(p.id)}" data-nama="${esc(p.nama)}"${d.gateway_siap ? '' : ' disabled'}>+ Hubungkan WA</button>`
-          + (p.status !== 'belum' && p.status !== 'error' ? ` <button class="btn" type="button" data-putus="${esc(p.id)}" data-nama="${esc(p.nama)}">Lepas sesi</button>` : '');
-      return `<div class="ws-row">
-        <div class="prod-sw-opt-av" style="background:${warnaAvatar(p.nama)}">${esc(inisial(p.nama))}</div>
-        <div class="grow"><div class="ws-nama">${esc(p.nama)}${p.aktif ? '' : ' <span class="hint">(produk nonaktif, chat tidak dijawab)</span>'}</div>
-          <div class="ws-sub">${ket}${p.status === 'error' && p.error ? ' · ' + esc(p.error) : ''}</div></div>
-        <span class="st-badge ${KELAS_WA[p.status] || ''}">${conn ? 'Terhubung' : esc(LABEL_WA[p.status] || p.status)}</span>
-        ${tombol}
-      </div>`;
-    }).join('');
+    $('wa-tambah').hidden = !d.bisa_ubah;
+    $('wa-tambah-btn').disabled = !d.gateway_siap;
+
+    $('wa-list').innerHTML = !d.nomor.length
+      ? `<div class="hint">Belum ada nomor.${d.bisa_ubah ? ' Klik + Tambah Nomor WA lalu scan QR.' : ''}</div>`
+      : d.nomor.map(n => {
+        const conn = n.status === 'connected';
+        const ket = (n.nomor ? '+' + esc(n.nomor) : 'Nomor belum diketahui') + (n.status === 'error' && n.error ? ' · ' + esc(n.error) : '');
+        const prod = n.produk.length ? n.produk.map(p => esc(p.nama)).join(', ') : 'Belum dipakai produk';
+        const tombol = !d.bisa_ubah ? '' : (conn
+          ? `<button class="btn" type="button" data-putus="${esc(n.id)}" data-nama="${esc(namaNomor(n))}">Putuskan</button>`
+          : `<button class="btn-primary" type="button" data-scan="${esc(n.id)}" data-nama="${esc(namaNomor(n))}"${d.gateway_siap ? '' : ' disabled'}>Scan QR</button>`)
+          + ` <button class="btn-danger" type="button" data-hapus="${esc(n.id)}" data-nama="${esc(namaNomor(n))}">Hapus</button>`;
+        return `<div class="ws-row">
+          <div class="prod-sw-opt-av" style="background:${warnaAvatar(namaNomor(n))}">📱</div>
+          <div class="grow"><div class="ws-nama">${esc(namaNomor(n))}</div>
+            <div class="ws-sub">${ket}</div><div class="ws-sub">📦 ${prod}</div></div>
+          <span class="st-badge ${KELAS_WA[n.status] || ''}">${esc(LABEL_WA[n.status] || n.status)}</span>
+          ${tombol}
+        </div>`;
+      }).join('');
+
+    $('wa-produk').innerHTML = !d.produk.length
+      ? '<div class="hint">Belum ada produk. Tambah produk dulu di Katalog & SOP.</div>'
+      : d.produk.map(p => {
+        const n = d.nomor.find(x => x.id === p.nomor_id);
+        const pilih = d.bisa_ubah
+          ? `<select class="wa-pilih" data-produk="${esc(p.id)}" aria-label="Nomor WA ${esc(p.nama)}">
+              <option value="">Belum pakai nomor</option>
+              ${d.nomor.map(x => `<option value="${esc(x.id)}"${x.id === p.nomor_id ? ' selected' : ''}>${esc(namaNomor(x))}${x.nomor && x.label ? ' (+' + esc(x.nomor) + ')' : ''}</option>`).join('')}
+            </select>`
+          : `<span class="ws-sub">${n ? esc(namaNomor(n)) : 'Belum pakai nomor'}</span>`;
+        return `<div class="ws-row">
+          <div class="prod-sw-opt-av" style="background:${warnaAvatar(p.nama)}">${esc(inisial(p.nama))}</div>
+          <div class="grow"><div class="ws-nama">${esc(p.nama)}${p.aktif ? '' : ' <span class="hint">(nonaktif, chat tidak dijawab)</span>'}</div>
+            ${n && n.status !== 'connected' ? `<div class="ws-sub">⚠️ Nomornya ${esc(LABEL_WA[n.status] || n.status).toLowerCase()}</div>` : ''}</div>
+          ${pilih}
+        </div>`;
+      }).join('');
   }
 
   function tutupQR() {
     if (qrTimer) clearTimeout(qrTimer);
-    qrTimer = null; qrProduk = null;
+    qrTimer = null; qrNomor = null;
     $('wa-qr-area').hidden = true;
   }
 
+  function bukaQR(id, nama) {
+    tutupQR();
+    qrNomor = id; qrMulai = Date.now();
+    $('wa-qr-prod').textContent = nama;
+    $('wa-qr-tutup').textContent = 'Batal';
+    $('wa-qr-box').innerHTML = '<div class="wa-qr-tunggu">⏳</div><div class="hint">Memulai sesi...</div>';
+    $('wa-qr-area').hidden = false;
+    cekQR();
+  }
+
   async function cekQR() {
-    if (!qrProduk) return;
-    const id = qrProduk;
+    if (!qrNomor) return;
+    const id = qrNomor;
     try {
-      const d = await api('/api/wa?aksi=qr&product_id=' + encodeURIComponent(id));
-      if (qrProduk !== id) return;
+      const d = await api('/api/wa?aksi=qr&nomor_id=' + encodeURIComponent(id));
+      if (qrNomor !== id) return;
       if (d.status === 'connected') {
-        $('wa-qr-box').innerHTML = `<div class="wa-qr-ok">✅</div><div class="ws-nama">+${esc(d.nomor || '')}</div><div class="hint">WhatsApp berhasil terhubung</div>`;
+        $('wa-qr-box').innerHTML = `<div class="wa-qr-ok">✅</div><div class="ws-nama">+${esc(d.nomor || '')}</div><div class="hint">WhatsApp berhasil terhubung. Pilih nomor ini di produk di bawah.</div>`;
         $('wa-qr-tutup').textContent = 'Selesai';
-        qrProduk = null;
+        qrNomor = null;
         toast('WhatsApp terhubung');
         muatWA();
         return;
@@ -201,56 +243,80 @@
     }
     // 5 menit belum di-scan → berhenti cek dan matikan sesinya di server WA (tidak dibiarkan bikin QR terus)
     if (Date.now() - qrMulai > 5 * 60000) {
-      qrProduk = null;
-      $('wa-qr-box').innerHTML = '<div class="hint">QR kedaluwarsa, sesi dibatalkan. Klik Hubungkan WA lagi kalau mau scan.</div>';
+      qrNomor = null;
+      $('wa-qr-box').innerHTML = '<div class="hint">QR kedaluwarsa, sesi dibatalkan. Klik Scan QR lagi kalau mau scan.</div>';
       $('wa-qr-tutup').textContent = 'Tutup';
-      try { await api('/api/wa', { method: 'POST', body: { action: 'putus', product_id: id } }); } catch {}
+      try { await api('/api/wa', { method: 'POST', body: { action: 'batal', nomor_id: id } }); } catch {}
       muatWA();
       return;
     }
     qrTimer = setTimeout(cekQR, 4000);
   }
 
+  $('wa-tambah').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('wa-tambah-btn');
+    btn.disabled = true;
+    try {
+      const label = $('wa-label').value.trim();
+      const r = await api('/api/wa', { method: 'POST', body: { action: 'tambah', label } });
+      $('wa-label').value = '';
+      await muatWA();
+      bukaQR(r.nomor_id, label || 'nomor baru');
+    } catch (x) { toast(x.message, true); }
+    btn.disabled = false;
+  });
+
   $('wa-list').addEventListener('click', async e => {
-    const h = e.target.closest('[data-hubung]');
-    if (h) {
-      tutupQR();
-      h.disabled = true;
+    const sc = e.target.closest('[data-scan]');
+    if (sc) {
+      sc.disabled = true;
       try {
-        await api('/api/wa', { method: 'POST', body: { action: 'mulai', product_id: h.dataset.hubung } });
-        qrProduk = h.dataset.hubung; qrMulai = Date.now();
-        $('wa-qr-prod').textContent = h.dataset.nama;
-        $('wa-qr-tutup').textContent = 'Batal';
-        $('wa-qr-box').innerHTML = '<div class="wa-qr-tunggu">⏳</div><div class="hint">Memulai sesi...</div>';
-        $('wa-qr-area').hidden = false;
-        cekQR();
-      } catch (x) { toast(x.message, true); h.disabled = false; }
+        await api('/api/wa', { method: 'POST', body: { action: 'mulai', nomor_id: sc.dataset.scan } });
+        bukaQR(sc.dataset.scan, sc.dataset.nama);
+      } catch (x) { toast(x.message, true); sc.disabled = false; }
       return;
     }
-    const b = e.target.closest('[data-putus]');
+    const b = e.target.closest('[data-putus],[data-hapus]');
     if (!b) return;
-    if (b.dataset.yakin !== '1') { b.dataset.yakin = '1'; b.textContent = 'Klik lagi untuk putus'; return; }
+    const hapus = !!b.dataset.hapus, id = b.dataset.hapus || b.dataset.putus;
+    if (b.dataset.yakin !== '1') {
+      b.dataset.yakin = '1';
+      b.textContent = hapus ? 'Klik lagi: produknya ikut lepas' : 'Klik lagi untuk putus';
+      return;
+    }
     try {
-      await api('/api/wa', { method: 'POST', body: { action: 'putus', product_id: b.dataset.putus } });
-      if (qrProduk === b.dataset.putus) tutupQR();
-      toast(`WA ${b.dataset.nama} diputus`);
+      await api('/api/wa', { method: 'POST', body: { action: hapus ? 'hapus' : 'putus', nomor_id: id } });
+      if (qrNomor === id) tutupQR();
+      toast(`${b.dataset.nama} ${hapus ? 'dihapus' : 'diputus'}`);
       await muatWA();
     } catch (x) { toast(x.message, true); b.dataset.yakin = ''; b.textContent = 'Coba lagi'; }
   });
 
+  $('wa-produk').addEventListener('change', async e => {
+    const sel = e.target.closest('[data-produk]');
+    if (!sel) return;
+    sel.disabled = true;
+    try {
+      await api('/api/wa', { method: 'POST', body: { action: 'pasang', product_id: sel.dataset.produk, nomor_id: sel.value || null } });
+      toast('Nomor WA produk disimpan');
+      await muatWA();
+    } catch (x) { toast(x.message, true); await muatWA(); }
+  });
+
   // Tab ditutup / pindah halaman waktu QR belum di-scan → batalkan sesi (keepalive supaya tetap terkirim)
   window.addEventListener('pagehide', () => {
-    if (!qrProduk) return;
+    if (!qrNomor) return;
     fetch('/api/wa', { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'putus', product_id: qrProduk }) }).catch(() => {});
-    qrProduk = null;
+      body: JSON.stringify({ action: 'batal', nomor_id: qrNomor }) }).catch(() => {});
+    qrNomor = null;
   });
 
   // Batal sebelum tersambung = sesi dilepas di server WA; setelah tersambung tombol ini cuma menutup
   $('wa-qr-tutup').onclick = async () => {
-    const id = qrProduk;
+    const id = qrNomor;
     tutupQR();
-    if (id) { try { await api('/api/wa', { method: 'POST', body: { action: 'putus', product_id: id } }); } catch {} }
+    if (id) { try { await api('/api/wa', { method: 'POST', body: { action: 'batal', nomor_id: id } }); } catch {} }
     muatWA();
   };
 

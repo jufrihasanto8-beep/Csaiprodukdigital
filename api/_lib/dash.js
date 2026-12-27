@@ -148,7 +148,7 @@ async function inbox(W, q) {
       customer: { id: k.id || null, nama: k.nama || '', wa_number: k.wa_number || '' },
       status: c.status, ai_aktif: c.ai_aktif !== false, sumber: c.sumber,
       last_preview: c.last_preview || '', last_role: c.last_role || null, last_msg_at: c.last_msg_at, created_at: c.created_at,
-      belum_dibaca: belumDibaca(c), batal: !!c.state?.is_cancelled,
+      belum_dibaca: belumDibaca(c), batal: !!c.state?.is_cancelled, produk_pasti: c.state?.produk_pasti !== false,
       ...r, bermasalah: bermasalah(r),
       _r: r,
     };
@@ -168,6 +168,13 @@ async function ambilConv(W, id) {
   return c || null;
 }
 
+/* Produk yang boleh dipilih CS untuk percakapan: yang memakai nomor WA yang sama */
+async function pilihanProduk(W, product) {
+  if (!product?.wa_session_id) return [];
+  const rows = await sbGet('products', `?workspace_id=eq.${W}&wa_session_id=eq.${encodeURIComponent(product.wa_session_id)}&order=created_at.asc&select=id,nama,aktif`);
+  return rows.length > 1 ? rows.map(p => ({ id: p.id, nama: p.nama, aktif: p.aktif !== false })) : [];
+}
+
 async function chat(W, id) {
   const conv = await ambilConv(W, id);
   if (!conv) return null;
@@ -183,11 +190,13 @@ async function chat(W, id) {
       last_msg_at: conv.last_msg_at, eskalasi_at: conv.eskalasi_at || null,
       state: { gratis_terkirim_at: conv.state?.gratis_terkirim_at || null, awaiting_qc: !!conv.state?.awaiting_qc,
         order_terakhir_at: conv.state?.order_terakhir_at || null, ditolak_at: conv.state?.ditolak_at || null,
-        link_order_at: conv.state?.link_order_at || null, is_cancelled: !!conv.state?.is_cancelled, paket_nama: conv.state?.paket_nama || null },
+        link_order_at: conv.state?.link_order_at || null, is_cancelled: !!conv.state?.is_cancelled, paket_nama: conv.state?.paket_nama || null,
+        produk_pasti: conv.state?.produk_pasti !== false },
     },
     customer: customer ? { id: customer.id, nama: customer.nama, wa_number: customer.wa_number, catatan: customer.catatan || '',
       total_order: customer.total_order || 0, last_order_at: customer.last_order_at, created_at: customer.created_at } : null,
     product: product ? { id: product.id, nama: product.nama, persona_cs_nama: product.persona_cs_nama, punya_nomor: !!product.wa_session_id } : null,
+    pilihan_produk: await pilihanProduk(W, product),
     messages: messages.reverse(),
     orders,
     ringkas: ringkasOrder(orders),

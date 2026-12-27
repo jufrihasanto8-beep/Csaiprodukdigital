@@ -83,6 +83,7 @@ module.exports = async (req, res) => {
 
     await updateState(conv.id, {
       awaiting_qc: true, paket_nama: paket.nama || paket.kode, order_pending_id: order.id, ditolak_at: undefined, is_cancelled: false,
+      ...(conv.state?.produk_pasti === false ? { produk_pasti: true } : {}),   // nomor banyak produk: order memastikan produknya
     }, { status: 'aktif', ...(conv.sumber === 'ctwa' ? {} : { sumber: 'form' }) });
     await simpanPesan(conv.id, 'sistem', `[Order ADSY ${orderId}] ${paket.nama || paket.kode} · ${rp(total)} · menunggu QC`);
 
