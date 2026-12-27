@@ -179,6 +179,9 @@ body.light .pdf-lbl{color:#475569}
 /* Kirim produk digital manual */
 .kp-box{max-width:560px}
 .cl-box{max-width:520px}
+#chat-header .act-closing{width:auto;padding:0 10px;gap:4px;font-weight:600;white-space:nowrap;color:#4ade80;background:rgba(34,197,94,.1);border-color:rgba(34,197,94,.3)}
+#chat-header .act-closing:hover{background:rgba(34,197,94,.18);border-color:rgba(34,197,94,.45);color:#86efac}
+body.light #chat-header .act-closing{color:#15803d;background:#f0fdf4;border-color:#bbf7d0}
 .cl-baris{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .cl-opsi{display:flex;align-items:flex-start;gap:8px;font-size:13px;padding:5px 0;cursor:pointer;line-height:1.4}
 .cl-opsi input{margin-top:3px;flex-shrink:0}
