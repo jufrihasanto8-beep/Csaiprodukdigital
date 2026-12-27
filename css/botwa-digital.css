@@ -177,3 +177,6 @@ body.light .pdf-lbl{color:#475569}
 .wa-tambah input{flex:1;min-width:180px}
 .wa-sub-judul{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#94a3b8;margin:16px 0 6px}
 .wa-pilih{max-width:220px;padding:6px 8px;border-radius:8px}
+
+/* atribut hidden selalu menang atas display:flex dll */
+[hidden]{display:none!important}

@@ -57,9 +57,11 @@
   nav('qc.html');
   const $ = id => document.getElementById(id);
   const BADGE = { pending: ['PENDING', 'qc-badge-pending'], approved: ['ACC', 'qc-badge-approved'], rejected: ['DITOLAK', 'qc-badge-rejected'] };
-  let rows = [];
+  let rows = [], produkQC = null;
+  const paketDari = id => (produkQC || []).find(p => p.id === id)?.paket || [];
 
   async function muat() {
+    if (!produkQC) produkQC = await api('/api/products').catch(() => []);
     rows = await api('/api/qc?status=' + $('filter-status').value + (produkAktif() ? '&produk=' + produkAktif() : ''));
     const produk = [...new Set(rows.map(r => r.product_nama).filter(Boolean))];
     const pilih = $('filter-product').value;
@@ -86,7 +88,7 @@
           ${r.bukti_url ? `<img src="${esc(r.bukti_url)}" alt="Bukti transfer ${esc(r.customer_nama)}" loading="lazy" referrerpolicy="no-referrer">` : '<span class="no-img">Tanpa foto bukti</span>'}
         </div>
         <div class="qc-body">
-          <div class="qc-row"><div><div class="qc-name">${esc(r.customer_nama || '-')}</div><div class="qc-produk">${esc(r.product_nama)} · ${esc(r.paket_nama)}</div></div><span class="qc-badge ${bc}">${bt}</span></div>
+          <div class="qc-row"><div><div class="qc-name">${esc(r.customer_nama || '-')}</div><div class="qc-produk">${esc(r.product_nama)} · ${r.paket_nama ? esc(r.paket_nama) : '<span style="color:#f59e0b">paket belum dipilih</span>'}</div></div><span class="qc-badge ${bc}">${bt}</span></div>
           <div class="qc-row"><span class="qc-label">Total</span><span class="qc-val-nominal">${rp(r.total)}</span></div>
           <div class="qc-row"><span class="qc-label">No. WA</span><span class="qc-val">${esc(r.customer_phone)}</span></div>
           <div class="qc-row"><span class="qc-label">Order ADSY</span><span class="qc-val">${esc(r.orderadsy_id || '-')}</span></div>
@@ -94,6 +96,12 @@
           ${r.catatan ? `<div class="qc-warn">⚠️ ${esc(r.catatan)}</div>` : ''}
           ${r.bukti_url ? `<a href="${esc(r.bukti_url)}" target="_blank" rel="noopener" style="font-size:11px">Buka bukti di tab baru</a>` : ''}
         </div>
+        ${r.qc_status === 'pending' && !r.paket_kode && !r.paket_nama && paketDari(r.product_id).length > 1 ? `
+          <div class="qc-lengkapi" style="padding:0 16px 10px;display:flex;gap:8px">
+            <select data-paket aria-label="Paket order ini" style="flex:1"><option value="">Pilih paket…</option>${paketDari(r.product_id).map(p =>
+              `<option value="${esc(p.kode || p.nama)}" data-harga="${Number(p.harga) || 0}">${esc(p.nama || p.kode)} · ${rp(p.harga)}</option>`).join('')}</select>
+            <input data-total type="number" min="0" step="1000" placeholder="Total" aria-label="Total transfer" value="${r.total || ''}" style="width:110px">
+          </div>` : ''}
         ${r.qc_status === 'pending' ? `
           <div style="padding:0 16px 10px"><input class="qc-note" style="margin:0" data-note placeholder="Catatan (opsional, ikut terkirim kalau ditolak)" aria-label="Catatan QC"></div>
           <div class="qc-actions">
@@ -110,10 +118,13 @@
     if (foto) { $('lightbox-img').src = foto.dataset.foto; $('lightbox').classList.add('open'); return; }
     const b = e.target.closest('[data-aksi]'); if (!b) return;
     const card = b.closest('.qc-card');
+    const pilihPaket = card.querySelector('[data-paket]');
+    if (b.dataset.aksi === 'approve' && pilihPaket && !pilihPaket.value) { toast('Pilih paket dulu sebelum ACC', true); pilihPaket.focus(); return; }
     card.querySelectorAll('button').forEach(x => x.disabled = true);
     b.textContent = b.dataset.aksi === 'approve' ? 'Mengirim link...' : 'Memproses...';
     try {
-      const r = await api('/api/qc', { method: 'POST', body: { action: b.dataset.aksi, id: card.dataset.id, note: card.querySelector('[data-note]')?.value || '' } });
+      const r = await api('/api/qc', { method: 'POST', body: { action: b.dataset.aksi, id: card.dataset.id, note: card.querySelector('[data-note]')?.value || '',
+        ...(pilihPaket ? { paket: pilihPaket.value, total: card.querySelector('[data-total]')?.value ?? '' } : {}) } });
       if (b.dataset.aksi === 'approve') {
         r.kirim?.status === 'terkirim' ? toast('✅ ACC, ebook terkirim ke customer') : r.kirim?.sebagian ? toast(`✅ ACC. ${r.kirim.error}.`) : toast(`ACC, tapi ebook belum terkirim: ${r.kirim?.error || '-'}. Dicoba lagi otomatis.`, true);
       } else toast('Ditolak, customer sudah diberi tahu');
@@ -123,6 +134,12 @@
       card.querySelectorAll('button').forEach(x => x.disabled = false);
       b.textContent = b.dataset.aksi === 'approve' ? '✓ ACC & KIRIM LINK' : '✕ TOLAK';
     }
+  });
+  // Pilih paket → total ikut harga paket kalau belum diisi
+  $('cards').addEventListener('change', e => {
+    const sel = e.target.closest('[data-paket]'); if (!sel) return;
+    const t = sel.closest('.qc-card').querySelector('[data-total]');
+    if (t && !Number(t.value)) t.value = sel.selectedOptions[0]?.dataset.harga || '';
   });
   $('lightbox').onclick = () => $('lightbox').classList.remove('open');
   document.addEventListener('keydown', e => { if (e.key === 'Escape') $('lightbox').classList.remove('open'); });

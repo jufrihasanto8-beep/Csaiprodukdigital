@@ -21,5 +21,11 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/gmail",
+      "destination": "/api/form-lead"
+    }
   ]
 }

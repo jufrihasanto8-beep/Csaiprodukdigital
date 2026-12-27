@@ -1,7 +1,8 @@
 /**
  * QC order berbayar dari order ADSY (dashboard, login; owner dan CS). Semua data dibatasi workspace yang login.
  *  GET  ?status=pending|approved|rejected|all  → daftar order berbayar + link bukti TF
- *  POST {action:'approve', id, note}           → kirim link paket ke WA customer
+ *  POST {action:'approve', id, note, paket?, total?} → kirim link paket ke WA customer
+ *       paket/total wajib dipilih CS kalau order dari form token belum membawa paket (produk dengan >1 paket)
  *  POST {action:'reject',  id, note}           → beri tahu customer transfer belum masuk
  */
 const { sbGet, sbPatch, bacaBody, rp } = require('./_lib/helpers');
@@ -9,6 +10,7 @@ const { wajibLogin, tolakKalauBelumAktif, grupNotif } = require('./_lib/auth');
 const { kirimTeks } = require('./_lib/send');
 const { kirimOrder } = require('./_lib/kirim-link');
 const { updateState, simpanPesan } = require('./_lib/customer');
+const { cariPaket } = require('./_lib/paket');
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -35,9 +37,20 @@ module.exports = async (req, res) => {
     if (tolakKalauBelumAktif(s, res)) return;
 
     if (b.action === 'approve') {
+      // Order form token tanpa paket: CS memilih paket (dan total) sebelum ACC
+      const lengkapi = {};
+      const [awal] = await sbGet('orders', `?id=eq.${b.id}&workspace_id=eq.${W}&jenis=eq.berbayar&limit=1`);
+      if (awal && awal.qc_status === 'pending' && (!awal.paket_kode && !awal.paket_nama || b.paket)) {
+        const [prod] = await sbGet('products', `?id=eq.${awal.product_id}&workspace_id=eq.${W}&limit=1`);
+        const pk = prod ? cariPaket(prod, b.paket) : null;
+        if (!pk) return res.status(400).json({ error: 'Pilih paket dulu sebelum ACC' });
+        const t = Math.round(Number(b.total));
+        Object.assign(lengkapi, { paket_kode: pk.kode || null, paket_nama: pk.nama || pk.kode,
+          total: b.total != null && b.total !== '' && Number.isFinite(t) && t >= 0 ? t : (awal.total || Number(pk.harga) || 0) });
+      }
       // Ubah status hanya kalau masih pending → tekan 2x tidak kirim dobel
       const upd = await sbPatch('orders', `?id=eq.${b.id}&workspace_id=eq.${W}&jenis=eq.berbayar&qc_status=eq.pending`, {
-        qc_status: 'approved', qc_at: new Date().toISOString(), qc_note: b.note || null,
+        ...lengkapi, qc_status: 'approved', qc_at: new Date().toISOString(), qc_note: b.note || null,
       });
       if (!upd.length) return res.status(409).json({ error: 'Order ini sudah diproses atau tidak ada' });
       const o = upd[0];

@@ -25,6 +25,15 @@ QR yang belum di-scan dibatalkan otomatis: di dashboard setelah 5 menit atau wak
 
 Superadmin masih bisa mengisi WA session id manual di halaman Semua Workspace kalau perlu.
 
+## 1a. Order ADSY → csprodig (Form Token per produk)
+Sama seperti Botwa: tiap produk punya **Form Token** (Katalog & SOP → edit produk → tab Info, hanya pemilik). Di order ADSY, token ditempel di kolom `botwa_form_token` produknya, dan alamat kirimnya diarahkan ke `https://csprodig.com/api/form-lead` (alamat `/api/gmail` juga diterima, format sama persis dengan Botwa).
+
+Body yang diterima: `{ form_token, nama, hp, alamat, produk, keluhan, order_id }`, opsional `paket`, `total`, `bukti_url` (https). Token boleh juga lewat header `x-form-token`. Token menentukan produk + workspace, jadi satu nomor WA untuk banyak produk tidak perlu menebak. Order masuk QC sebagai pending; kalau paket tidak dikirim dan produk punya lebih dari 1 paket, CS memilih paket (dan total) waktu ACC. `order_id` yang sama tidak bikin order dobel; tanpa `order_id`, kiriman ulang 10 menit untuk nomor & produk sama dianggap dobel.
+
+Opsional per produk: "Sapa customer di WA" → cron `/api/followup` mengirim pesan sapa ±2 menit (paling lambat 1 putaran cron) setelah order masuk, hanya kalau customer belum chat duluan dan order masih pending. Butuh `sql/migrasi-006-form-token.sql`.
+
+`/api/order-masuk` (Secret Order per workspace + `kode_produk`) tetap jalan seperti sebelumnya.
+
 ## 1b. Kirim PDF
 Paket (maks 10) dan ebook gratis (maks 3) bisa punya beberapa **File PDF** (Katalog & SOP). Waktu ACC / kirim ebook gratis, dashboard memanggil gateway `/send` dengan `document_url`, `file_name`, `mimetype: application/pdf`, `caption`, satu PDF per panggilan, berurutan. Gateway mengunduh file (maks 15 MB, link harus publik) lalu mengirimnya sebagai dokumen WA. Link (teks) dikirim dulu kalau diisi.
 

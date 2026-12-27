@@ -97,6 +97,16 @@
           <div class="hint">Dipakai kalau tidak memilih Nomor WA di atas.</div></div>
         <div class="form-group"><label for="f-linkorder">Link Form Order ADSY</label><input id="f-linkorder" type="url" placeholder="https://orderadsy.vercel.app/...">
           <div class="hint">Dikirim bot ke lead CTWA yang mau beli.</div></div>
+        <div class="form-group" id="g-token"><label>Form Token Order ADSY</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input id="f-token" readonly placeholder="Belum ada token" style="flex:1;min-width:200px;font-family:monospace;font-size:12px" aria-label="Form Token">
+            <button class="btn btn-sm" type="button" id="token-salin">📋 Salin</button>
+            <button class="btn btn-sm" type="button" id="token-baru">Buat token</button>
+          </div>
+          <div class="hint">Tempel di kolom <b>botwa_form_token</b> produk ini di order ADSY, dan arahkan alamat kirimnya ke <code>https://csprodig.com/api/form-lead</code>. Order form langsung masuk QC dan bot tahu produknya walau satu nomor dipakai banyak produk. Buat token baru = token lama langsung mati.</div>
+          <label class="check-row" style="margin-top:8px"><input type="checkbox" id="f-sapa-form"> Sapa customer di WA ±2 menit setelah order form masuk (kalau customer belum chat duluan)</label>
+          <textarea id="f-pesan-form" rows="2" placeholder="Halo kak {nama} 👋 Pesanan *{paket}* sudah kami terima. Pembayarannya sedang dicek tim, link ebook-nya kami kirim di chat ini begitu selesai ya 🙏" aria-label="Pesan sapa order form"></textarea>
+          <div class="hint">Kosong = pakai pesan contoh. Bisa pakai {nama}, {paket}, {total}.</div></div>
         <div class="form-group"><label for="f-knowledge">Product Knowledge (info lengkap untuk AI)</label>
           <textarea id="f-knowledge" rows="6" placeholder="Isi ebook, format, cara akses, FAQ..."></textarea></div>
       </div>
@@ -205,6 +215,13 @@
       `<option value="${esc(n.id)}"${nomorProd && n.id === nomorProd.id ? ' selected' : ''}>${esc(labelNomor(n))}${n.status === 'connected' ? '' : ' (belum terhubung)'}</option>`).join('');
     $('f-nomor').disabled = !isOwner();
     $('f-adids').value = (prod.ctwa_ad_ids || []).join(', '); $('f-adids').disabled = !isOwner();
+    $('g-token').hidden = !isOwner();
+    $('f-token').value = prod.form_token || '';
+    $('token-baru').textContent = prod.form_token ? 'Buat token baru' : 'Buat token';
+    $('token-baru').dataset.yakin = '';
+    $('token-baru').disabled = !prod.id;
+    $('token-baru').title = prod.id ? '' : 'Simpan produk dulu';
+    $('f-sapa-form').checked = prod.sapa_form === true; $('f-pesan-form').value = prod.pesan_form || '';
     $('simpan').hidden = !isOwner();
     $('g-judul').value = prod.ebook_gratis?.judul || ''; $('g-link').value = prod.ebook_gratis?.link || '';
     gratisPdfs = pdfAwal(prod.ebook_gratis); gambarPdfGratis();
@@ -290,6 +307,27 @@
   $('paket').addEventListener('input', e => { const t = e.target; if (t.dataset.p) paket[t.dataset.p][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; else ketikPdf(e); });
   $('paket').addEventListener('change', e => { const t = e.target; if (t.dataset.p && t.type === 'checkbox') paket[t.dataset.p][t.dataset.k] = t.checked; });
   $('paket').addEventListener('click', e => { const b = e.target.closest('[data-hapus-paket]'); if (b) { paket.splice(+b.dataset.hapusPaket, 1); gambarPaket(); } else aksiPdf(e); });
+  // Form Token order ADSY (per produk, hanya pemilik)
+  $('token-salin').onclick = () => {
+    const t = $('f-token').value;
+    if (!t) return toast('Belum ada token. Klik Buat token dulu.', true);
+    navigator.clipboard?.writeText(t).then(() => toast('📋 Token disalin'), () => { $('f-token').select(); toast('Salin manual: token sudah dipilih'); });
+  };
+  $('token-baru').onclick = async () => {
+    const b = $('token-baru');
+    if (!p?.id) return toast('Simpan produk dulu', true);
+    if (p.form_token && b.dataset.yakin !== '1') { b.dataset.yakin = '1'; b.textContent = 'Klik lagi: token lama mati'; return; }
+    b.disabled = true;
+    try {
+      const r = await api('/api/products', { method: 'POST', body: { action: 'form-token', id: p.id } });
+      p.form_token = r.form_token; $('f-token').value = r.form_token;
+      const x = produk.find(y => y.id === p.id); if (x) x.form_token = r.form_token;
+      b.textContent = 'Buat token baru'; b.dataset.yakin = '';
+      toast('✅ Token dibuat. Tempel di order ADSY.');
+    } catch (e) { toast(e.message, true); }
+    b.disabled = false;
+  };
+
   $('add-paket').onclick = () => { paket.push({ kode: '', nama: '', harga: '', link: '', pdfs: [] }); gambarPaket(); };
 
   $('form').onsubmit = async e => {
@@ -301,7 +339,7 @@
       id: p?.id, nama: $('f-nama').value.trim(), kode_orderadsy: $('f-kode').value.trim(), aktif: $('f-aktif').value === 'true',
       ...(isSuperadmin() && $('f-session').value.trim() !== (p?.wa_session_id || '') ? { wa_session_id: $('f-session').value.trim() } : {}),
       ...(($('f-nomor').value || null) !== (nomorDariProduk(p || {})?.id || null) ? { wa_nomor_id: $('f-nomor').value || null } : {}),
-      ctwa_ad_ids: $('f-adids').value, link_order: $('f-linkorder').value.trim(), paket,
+      ctwa_ad_ids: $('f-adids').value, sapa_form: $('f-sapa-form').checked, pesan_form: $('f-pesan-form').value, link_order: $('f-linkorder').value.trim(), paket,
       ebook_gratis: (gJudul || gLink || gPdfs.length) ? { judul: gJudul, link: gLink, pdfs: gPdfs } : null,
       gratis_otomatis_ctwa: $('f-auto').checked, pesan_gratis: $('f-pesan-gratis').value, pesan_pengantar: $('f-pengantar').value,
       qc_group_jid: $('f-qc').value.trim(), recap_group_jid: $('f-recap').value.trim(),
