@@ -57,7 +57,31 @@ function namaPdf(nama) {
   return /\.pdf$/i.test(n) ? n : `${n}.pdf`;
 }
 
-/* Ebook gratis siap dikirim kalau ada link atau PDF */
-const gratisSiap = product => !!(linkAman(product?.ebook_gratis?.link) || pdfAman(product?.ebook_gratis?.pdf));
+const MAKS_PDF_PAKET = 10;
+const MAKS_PDF_GRATIS = 3;
 
-module.exports = { daftarPaket, cariPaket, formatPaket, isiTemplate, linkAman, pdfAman, namaPdf, gratisSiap };
+/**
+ * Daftar PDF sebuah paket / ebook gratis → [{ url, nama }] yang aman dikirim, urut, tanpa dobel.
+ * Bentuk baru: pdfs: [{ url, nama }]. Bentuk lama (sebelum banyak PDF): pdf: 'https://...'.
+ */
+function daftarPdf(x) {
+  const mentah = Array.isArray(x?.pdfs) && x.pdfs.length ? x.pdfs : (x?.pdf ? [{ url: x.pdf, nama: '' }] : []);
+  const out = [], ada = new Set();
+  for (const p of mentah) {
+    const url = pdfAman(typeof p === 'string' ? p : p?.url);
+    if (!url || ada.has(url)) continue;
+    ada.add(url);
+    out.push({ url, nama: String((typeof p === 'object' && p?.nama) || '').trim().slice(0, 100) });
+  }
+  return out;
+}
+
+/* Nama file tiap PDF: nama yang diisi, atau nama paket (+ nomor urut kalau lebih dari 1) */
+function namaFilePdf(pdf, i, total, cadangan) {
+  return namaPdf(pdf.nama || (total > 1 ? `${cadangan || 'ebook'} (${i + 1})` : cadangan));
+}
+
+/* Ebook gratis siap dikirim kalau ada link atau PDF */
+const gratisSiap = product => !!(linkAman(product?.ebook_gratis?.link) || daftarPdf(product?.ebook_gratis).length);
+
+module.exports = { daftarPaket, cariPaket, formatPaket, isiTemplate, linkAman, pdfAman, namaPdf, daftarPdf, namaFilePdf, gratisSiap, MAKS_PDF_PAKET, MAKS_PDF_GRATIS };

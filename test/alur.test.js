@@ -175,3 +175,77 @@ test('ebook gratis PDF saja: lead CTWA dapat file PDF', async () => {
   assert.strictEqual(db.orders[0].jenis, 'gratis');
   assert.ok(db.conversations[0].state.gratis_terkirim_at);
 });
+
+test('banyak PDF: ACC kirim link lalu tiap PDF berurutan; nama file & keterangan; data lama (pdf tunggal) tetap jalan', async () => {
+  const { db, kirim } = dbPalsu();
+  const ADM = await loginAdsy();
+  db.products[0].paket[1].pdfs = [
+    { url: 'https://abc.supabase.co/storage/v1/object/public/ebook/1.pdf', nama: 'Sambal Bawang' },
+    { url: 'https://abc.supabase.co/storage/v1/object/public/ebook/2.pdf', nama: '' },
+    { url: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMn_op-Q/view', nama: 'Ayam Geprek.pdf' },
+  ];
+  await panggil(orderMasuk, { body: { order_id: 'OA-M1', kode_produk: 'RSJ', paket: 'B', nama: 'Budi', wa: '081311112222', total: 179000 }, headers: OA });
+  const r = await panggil(qc, { body: { action: 'approve', id: db.orders[0].id }, cookie: ADM });
+  assert.strictEqual(r.kirim.status, 'terkirim', JSON.stringify(r));
+  assert.strictEqual(kirim.length, 4);
+  assert.ok(kirim[0].message.includes('https://drive.google.com/b'));
+  assert.deepStrictEqual(kirim.slice(1).map(k => k.file_name), ['Sambal Bawang.pdf', 'Paket 10 (2).pdf', 'Ayam Geprek.pdf']);
+  assert.strictEqual(kirim[3].document_url, 'https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMn_op-Q');
+  assert.deepStrictEqual(kirim.slice(1).map(k => k.caption), ['📘 Paket 10 (1/3)', '📘 Paket 10 (2/3)', '📘 Paket 10 (3/3)']);
+  assert.strictEqual(kirim[0].is_outbound, true, 'pesan pertama ke customer form = outbound');
+  assert.ok(kirim.slice(1).every(k => k.is_outbound === false));
+  assert.strictEqual(db.orders[0].pdf_terkirim.length, 3);
+});
+
+test('banyak PDF: PDF ke-2 gagal → kirim ulang cuma PDF ke-2 dan ke-3 (link & PDF ke-1 tidak dobel)', async () => {
+  const { db, kirim, setDok } = dbPalsu();
+  const ADM = await loginAdsy();
+  const U = n => `https://abc.supabase.co/storage/v1/object/public/ebook/${n}.pdf`;
+  db.products[0].paket[1].pdfs = [{ url: U(1) }, { url: U(2) }, { url: U(3) }];
+  await panggil(orderMasuk, { body: { order_id: 'OA-M2', kode_produk: 'RSJ', paket: 'B', nama: 'Budi', wa: '081311112222', total: 179000 }, headers: OA });
+  setDok(U(2));
+  let r = await panggil(qc, { body: { action: 'approve', id: db.orders[0].id }, cookie: ADM });
+  assert.strictEqual(r.kirim.status, 'belum');
+  assert.deepStrictEqual(kirim.map(k => k.document_url || 'teks'), ['teks', U(1)]);
+  assert.strictEqual(db.orders[0].kirim_coba, 1);
+
+  setDok(false);
+  r = await panggil(orders, { body: { action: 'kirim-ulang', id: db.orders[0].id }, cookie: ADM });
+  assert.strictEqual(r.status, 'terkirim', JSON.stringify(r));
+  assert.deepStrictEqual(kirim.map(k => k.document_url || 'teks'), ['teks', U(1), U(2), U(3)]);
+});
+
+test('banyak PDF: waktu habis → sebagian terkirim tanpa dihitung gagal, sisanya dilanjut percobaan berikutnya', async () => {
+  const { db, kirim } = dbPalsu();
+  await loginAdsy();
+  const { kirimOrder } = require('../api/_lib/kirim-link');
+  Object.assign(db.products[0].paket[0], { link: '', pdfs: [{ url: 'https://x.co/1.pdf' }, { url: 'https://x.co/2.pdf' }] });
+  await panggil(orderMasuk, { body: { order_id: 'OA-M3', kode_produk: 'RSJ', paket: 'A', nama: 'Sri', wa: '081277778888', total: 99000 }, headers: OA });
+  const o = db.orders[0];
+  Object.assign(o, { qc_status: 'approved', qc_at: new Date(Date.now() - 5 * 60000).toISOString() });
+
+  // batas -1: tidak ada PDF yang sempat dimulai
+  let r = await kirimOrder(o.id, { batasMulaiMs: -1 });
+  assert.deepStrictEqual([r.status, r.sebagian, kirim.length, o.kirim_coba], ['belum', true, 0, 0]);
+  assert.match(o.kirim_error, /0\/2 PDF/);
+
+  // cron melanjutkan: PDF pertama membawa pengantar sebagai keterangan
+  r = await panggil(followup, { method: 'GET', query: { secret: 'cron' } });
+  assert.strictEqual(r.kirim_ulang[0].status, 'terkirim', JSON.stringify(r));
+  assert.deepStrictEqual(kirim.map(k => k.document_url), ['https://x.co/1.pdf', 'https://x.co/2.pdf']);
+  assert.match(kirim[0].caption, /Halo kak Sri[\s\S]*File \(1\/2\)/);
+  assert.strictEqual(kirim[0].is_outbound, true);
+  assert.strictEqual(kirim[1].caption, '📘 Paket 5 (2/2)');
+  assert.strictEqual(o.kirim_error, null);
+});
+
+test('ebook gratis banyak PDF: dikirim berurutan setelah link', async () => {
+  const { db, kirim, setAI } = dbPalsu();
+  db.products[0].ebook_gratis = { judul: 'Sambal', link: 'https://drive.google.com/gratis', pdfs: [{ url: 'https://x.co/s1.pdf' }, { url: 'https://x.co/s2.pdf', nama: 'Bonus' }] };
+  setAI('Halo kak, hadiahnya aku kirim ya 🎁');
+  await panggil(webhook, { body: { ...WA, msg_id: 'g2', message: 'Halo', referral: { ad_id: 'ad1' } } });
+  const dok = kirim.filter(k => k.document_url);
+  assert.deepStrictEqual(dok.map(k => k.file_name), ['Sambal (1).pdf', 'Bonus.pdf']);
+  assert.deepStrictEqual(dok.map(k => k.caption), ['📘 Sambal (1/2)', '📘 Sambal (2/2)']);
+  assert.ok(db.conversations[0].state.gratis_terkirim_at);
+});

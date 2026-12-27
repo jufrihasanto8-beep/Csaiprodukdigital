@@ -99,9 +99,9 @@
 
       <div class="tab-pane" id="tab-paket">
         <p class="section-desc" style="margin-bottom:12px">Setelah order di-ACC, bot mengirim link dan/atau file PDF sesuai paket yang dibeli. Kode paket harus sama dengan yang dikirim order ADSY. ⭐ = paket yang ditawarkan duluan.</p>
-        <p class="hint" style="margin-bottom:10px">Link PDF harus langsung mengunduh file PDF (https). Link berbagi Google Drive otomatis diubah jadi link unduh; set aksesnya "Siapa saja yang memiliki link". Maks 15 MB, dan link harus bisa dibuka publik (mis. Supabase Storage public).</p>
+        <p class="hint" style="margin-bottom:10px"><b>Link</b> dikirim sebagai teks (cocok untuk folder Drive / halaman download). <b>File PDF</b> diunduh lalu dikirim sebagai dokumen di WA, satu per satu sesuai urutan, maks 10 per paket. Link PDF harus https, bisa dibuka publik, maks 15 MB per file. Link berbagi Google Drive otomatis diubah jadi link unduh (akses "Siapa saja yang memiliki link").</p>
         <div class="table-wrap" style="overflow-x:auto"><table class="pk-tbl">
-          <thead><tr><th>Kode</th><th>Nama Paket</th><th>Harga</th><th>Link Ebook</th><th>Link PDF (dikirim sebagai file)</th><th>Isi Singkat</th><th>⭐</th><th></th></tr></thead>
+          <thead><tr><th>Kode</th><th>Nama Paket</th><th>Harga</th><th>Link (dikirim sebagai teks)</th><th>Isi Singkat</th><th>⭐</th><th></th></tr></thead>
           <tbody id="paket"></tbody></table></div>
         <button class="btn btn-sm" type="button" id="add-paket">+ Tambah Paket</button>
       </div>
@@ -110,9 +110,10 @@
         <p class="section-desc" style="margin-bottom:12px">Dikirim sekali per customer, berupa link dan/atau file PDF. Lead CTWA bisa langsung dikirimi di balasan pertama.</p>
         <div class="form-row">
           <div class="form-group"><label for="g-judul">Judul Ebook Gratis</label><input id="g-judul" placeholder="contoh: 5 Sambal Laris Warung"></div>
-          <div class="form-group"><label for="g-link">Link Ebook Gratis</label><input id="g-link" type="url" placeholder="https://drive.google.com/..."></div>
+          <div class="form-group"><label for="g-link">Link Ebook Gratis <span style="text-transform:none;font-weight:400">(dikirim sebagai teks)</span></label><input id="g-link" type="url" placeholder="https://drive.google.com/..."></div>
         </div>
-        <div class="form-group"><label for="g-pdf">Link PDF Ebook Gratis <span style="text-transform:none;font-weight:400">(opsional, dikirim sebagai file)</span></label><input id="g-pdf" type="url" placeholder="https://... .pdf"></div>
+        <div class="form-group"><label>File PDF Ebook Gratis <span style="text-transform:none;font-weight:400">(dikirim sebagai dokumen, maks 3)</span></label>
+          <div class="pdf-list" id="g-pdfs"></div></div>
         <label class="check-row"><input type="checkbox" id="f-auto"> Kirim otomatis ke lead CTWA baru</label>
         <div class="form-group"><label for="f-pesan-gratis">Pesan Ebook Gratis <span style="text-transform:none;font-weight:400">({nama}, {judul}, {link})</span></label>
           <textarea id="f-pesan-gratis" rows="3"></textarea></div>
@@ -160,6 +161,7 @@
     pesan_pengantar: 'Halo kak {nama}, pembayarannya sudah kami cek ✅\nIni link *{paket}* kakak:\n{link}\nSimpan link-nya ya kak. Selamat mencoba 🙏',
     persona_cs_nama: 'Sari', persona_cs_gaya: 'ramah, semangat, paham usaha kuliner' });
 
+  const jmlPdf = x => Array.isArray(x?.pdfs) ? x.pdfs.filter(f => f?.url).length : (x?.pdf ? 1 : 0);
   // ── Kartu produk (gaya prod-card Botwa) ──
   function gambarGrid() {
     const rows = produk.filter(x => filter === 'semua' || (filter === 'aktif') === !!x.aktif);
@@ -174,8 +176,8 @@
         <div class="prod-body">
           <div class="prod-meta">Kode order ADSY: <span>${esc(x.kode_orderadsy || '-')}</span></div>
           <div class="prod-meta">Nomor WA: <span>${x.wa_session_id ? 'dipasang' : 'belum'}</span> · <a href="workspace.html">${isOwner() ? 'hubungkan / cek di Pengaturan' : 'cek di Pengaturan'}</a></div>
-          <div class="prod-meta">Ebook gratis: <span>${x.ebook_gratis?.link || x.ebook_gratis?.pdf ? esc(x.ebook_gratis.judul || 'ada') + (x.ebook_gratis.pdf ? ' (PDF)' : '') : 'belum diisi'}</span>${x.gratis_otomatis_ctwa && (x.ebook_gratis?.link || x.ebook_gratis?.pdf) ? ' · otomatis CTWA' : ''}</div>
-          <div style="margin-top:8px">${pk.map(y => `<span class="pk-chip${y.prioritas ? ' utama' : ''}${y.link || y.pdf ? '' : ' tanpa-link'}">${y.prioritas ? '⭐ ' : ''}${esc(y.kode || '')} ${esc(y.nama || '')} = ${rp(y.harga)}${y.pdf ? ' · PDF' : ''}${y.link || y.pdf ? '' : ' · tanpa link'}</span>`).join('')}</div>
+          <div class="prod-meta">Ebook gratis: <span>${x.ebook_gratis?.link || jmlPdf(x.ebook_gratis) ? esc(x.ebook_gratis.judul || 'ada') + (jmlPdf(x.ebook_gratis) ? ` (${jmlPdf(x.ebook_gratis)} PDF)` : '') : 'belum diisi'}</span>${x.gratis_otomatis_ctwa && (x.ebook_gratis?.link || jmlPdf(x.ebook_gratis)) ? ' · otomatis CTWA' : ''}</div>
+          <div style="margin-top:8px">${pk.map(y => `<span class="pk-chip${y.prioritas ? ' utama' : ''}${y.link || jmlPdf(y) ? '' : ' tanpa-link'}">${y.prioritas ? '⭐ ' : ''}${esc(y.kode || '')} ${esc(y.nama || '')} = ${rp(y.harga)}${jmlPdf(y) ? ` · ${jmlPdf(y)} PDF` : ''}${y.link || jmlPdf(y) ? '' : ' · tanpa link'}</span>`).join('')}</div>
         </div>
         <div class="prod-footer"><button class="btn btn-sm" type="button" data-edit="${esc(x.id)}">${isOwner() ? '✏️ Edit' : '👁 Lihat'}</button></div>
       </div>`;
@@ -184,14 +186,15 @@
 
   // ── Modal ──
   function bukaModal(prod) {
-    p = prod; paket = (prod.paket || []).map(x => ({ ...x }));
+    p = prod; paket = (prod.paket || []).map(x => { const { pdf, ...y } = x; return { ...y, pdfs: pdfAwal(x) }; });
     $('modal-title').textContent = prod.id ? `Edit: ${prod.nama}` : 'Tambah Produk';
     $('f-nama').value = prod.nama || ''; $('f-kode').value = prod.kode_orderadsy || ''; $('f-aktif').value = String(prod.aktif !== false);
     $('f-session').value = prod.wa_session_id || ''; $('f-linkorder').value = prod.link_order || '';
     // WA session hanya bisa diubah superadmin; CS hanya bisa melihat
     $('f-session').disabled = !isSuperadmin(); $('hint-session').hidden = isSuperadmin();
     $('simpan').hidden = !isOwner();
-    $('g-judul').value = prod.ebook_gratis?.judul || ''; $('g-link').value = prod.ebook_gratis?.link || ''; $('g-pdf').value = prod.ebook_gratis?.pdf || '';
+    $('g-judul').value = prod.ebook_gratis?.judul || ''; $('g-link').value = prod.ebook_gratis?.link || '';
+    gratisPdfs = pdfAwal(prod.ebook_gratis); gambarPdfGratis();
     $('f-auto').checked = prod.gratis_otomatis_ctwa !== false; $('f-pesan-gratis').value = prod.pesan_gratis || '';
     $('f-pengantar').value = prod.pesan_pengantar || '';
     $('f-qc').value = prod.qc_group_jid || ''; $('f-recap').value = prod.recap_group_jid || '';
@@ -214,12 +217,49 @@
       <td><input type="text" data-p="${i}" data-k="nama" value="${esc(x.nama)}" aria-label="Nama paket ${i + 1}"></td>
       <td style="width:100px"><input type="number" min="0" data-p="${i}" data-k="harga" value="${esc(x.harga)}" aria-label="Harga paket ${i + 1}"></td>
       <td><input type="url" data-p="${i}" data-k="link" value="${esc(x.link)}" placeholder="https://..." aria-label="Link ebook paket ${i + 1}"></td>
-      <td><input type="url" data-p="${i}" data-k="pdf" value="${esc(x.pdf)}" placeholder="https://... .pdf" aria-label="Link PDF paket ${i + 1}"></td>
       <td><input type="text" data-p="${i}" data-k="isi" value="${esc(x.isi)}" aria-label="Isi paket ${i + 1}"></td>
       <td style="width:30px;text-align:center"><input type="checkbox" data-p="${i}" data-k="prioritas" ${x.prioritas ? 'checked' : ''} aria-label="Paket utama"></td>
-      <td style="width:40px"><button class="btn-danger" type="button" data-hapus-paket="${i}" aria-label="Hapus paket">✕</button></td></tr>`).join('')
-      || '<tr><td colspan="8" style="color:#64748b;padding:12px">Belum ada paket.</td></tr>';
+      <td style="width:40px"><button class="btn-danger" type="button" data-hapus-paket="${i}" aria-label="Hapus paket">✕</button></td></tr>
+      <tr class="pdf-tr"><td></td><td colspan="6"><div class="pdf-lbl">📎 File PDF ${esc(x.nama || x.kode || 'paket ' + (i + 1))} <span>(dikirim sebagai dokumen)</span></div>${editorPdf(x.pdfs, i, MAKS_PDF)}</td></tr>`).join('')
+      || '<tr><td colspan="7" style="color:#64748b;padding:12px">Belum ada paket.</td></tr>';
   }
+
+  // ── Daftar PDF (paket & ebook gratis): url + nama file opsional, bisa diurutkan & dihapus ──
+  const MAKS_PDF = 10, MAKS_PDF_GRATIS = 3;
+  let gratisPdfs = [];
+  /* Data lama punya 1 link di "pdf"; data baru "pdfs" [{url, nama}] */
+  function pdfAwal(x) {
+    if (Array.isArray(x?.pdfs)) return x.pdfs.map(f => ({ url: f.url || '', nama: f.nama || '' }));
+    return x?.pdf ? [{ url: x.pdf, nama: '' }] : [];
+  }
+  function editorPdf(list, milik, maks) {
+    return `<div class="pdf-list">${list.map((f, j) => `<div class="pdf-item">
+        <span class="pdf-no">${j + 1}</span>
+        <input type="url" data-pdf-of="${milik}" data-pdf-i="${j}" data-pdf-k="url" value="${esc(f.url)}" placeholder="https://... .pdf" aria-label="Link PDF ${j + 1}">
+        <input type="text" class="pdf-nama" data-pdf-of="${milik}" data-pdf-i="${j}" data-pdf-k="nama" value="${esc(f.nama)}" placeholder="Nama file (opsional)" aria-label="Nama file PDF ${j + 1}">
+        <button class="btn btn-sm" type="button" data-pdf-of="${milik}" data-pdf-i="${j}" data-pdf-aksi="naik" ${j ? '' : 'disabled'} aria-label="Naikkan">↑</button>
+        <button class="btn btn-sm" type="button" data-pdf-of="${milik}" data-pdf-i="${j}" data-pdf-aksi="turun" ${j < list.length - 1 ? '' : 'disabled'} aria-label="Turunkan">↓</button>
+        <button class="btn-danger" type="button" data-pdf-of="${milik}" data-pdf-i="${j}" data-pdf-aksi="hapus" aria-label="Hapus PDF">✕</button>
+      </div>`).join('')}
+      ${list.length < maks ? `<button class="btn btn-sm" type="button" data-pdf-of="${milik}" data-pdf-aksi="tambah">+ Tambah PDF</button>` : `<span class="hint">Maksimal ${maks} PDF</span>`}</div>`;
+  }
+  function gambarPdfGratis() { $('g-pdfs').innerHTML = editorPdf(gratisPdfs, 'g', MAKS_PDF_GRATIS).replace(/^<div class="pdf-list">|<\/div>$/g, ''); }
+  const listPdf = milik => milik === 'g' ? gratisPdfs : paket[+milik].pdfs;
+  function aksiPdf(e) {
+    const b = e.target.closest('[data-pdf-aksi]'); if (!b) return;
+    const milik = b.dataset.pdfOf, list = listPdf(milik), j = +b.dataset.pdfI;
+    if (b.dataset.pdfAksi === 'tambah') list.push({ url: '', nama: '' });
+    else if (b.dataset.pdfAksi === 'hapus') list.splice(j, 1);
+    else if (b.dataset.pdfAksi === 'naik' && j > 0) [list[j - 1], list[j]] = [list[j], list[j - 1]];
+    else if (b.dataset.pdfAksi === 'turun' && j < list.length - 1) [list[j + 1], list[j]] = [list[j], list[j + 1]];
+    if (milik === 'g') gambarPdfGratis(); else gambarPaket();
+  }
+  function ketikPdf(e) {
+    const t = e.target; if (!t.dataset.pdfK) return;
+    listPdf(t.dataset.pdfOf)[+t.dataset.pdfI][t.dataset.pdfK] = t.value;
+  }
+  $('g-pdfs').addEventListener('click', aksiPdf);
+  $('g-pdfs').addEventListener('input', ketikPdf);
 
   document.querySelector('.tab-row').addEventListener('click', e => { const t = e.target.closest('[data-tab]'); if (t) pindahTab(t.dataset.tab); });
   document.querySelectorAll('[data-tutup]').forEach(b => b.onclick = tutupModal);
@@ -234,19 +274,20 @@
   $('prod-grid').addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b) bukaModal(produk.find(x => x.id === b.dataset.edit)); });
   $('tambah').onclick = () => bukaModal(kosong());
 
-  $('paket').addEventListener('input', e => { const t = e.target; if (t.dataset.p) paket[t.dataset.p][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; });
+  $('paket').addEventListener('input', e => { const t = e.target; if (t.dataset.p) paket[t.dataset.p][t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; else ketikPdf(e); });
   $('paket').addEventListener('change', e => { const t = e.target; if (t.dataset.p && t.type === 'checkbox') paket[t.dataset.p][t.dataset.k] = t.checked; });
-  $('paket').addEventListener('click', e => { const b = e.target.closest('[data-hapus-paket]'); if (b) { paket.splice(+b.dataset.hapusPaket, 1); gambarPaket(); } });
-  $('add-paket').onclick = () => { paket.push({ kode: '', nama: '', harga: '', link: '' }); gambarPaket(); };
+  $('paket').addEventListener('click', e => { const b = e.target.closest('[data-hapus-paket]'); if (b) { paket.splice(+b.dataset.hapusPaket, 1); gambarPaket(); } else aksiPdf(e); });
+  $('add-paket').onclick = () => { paket.push({ kode: '', nama: '', harga: '', link: '', pdfs: [] }); gambarPaket(); };
 
   $('form').onsubmit = async e => {
     e.preventDefault();
     $('simpan').disabled = true; $('simpan').textContent = 'Menyimpan...';
-    const gJudul = $('g-judul').value.trim(), gLink = $('g-link').value.trim(), gPdf = $('g-pdf').value.trim();
+    const gJudul = $('g-judul').value.trim(), gLink = $('g-link').value.trim();
+    const gPdfs = gratisPdfs.map(f => ({ url: f.url.trim(), nama: f.nama.trim() })).filter(f => f.url);
     const data = {
       id: p?.id, nama: $('f-nama').value.trim(), kode_orderadsy: $('f-kode').value.trim(), aktif: $('f-aktif').value === 'true',
       ...(isSuperadmin() ? { wa_session_id: $('f-session').value.trim() } : {}), link_order: $('f-linkorder').value.trim(), paket,
-      ebook_gratis: (gJudul || gLink || gPdf) ? { judul: gJudul, link: gLink, ...(gPdf ? { pdf: gPdf } : {}) } : null,
+      ebook_gratis: (gJudul || gLink || gPdfs.length) ? { judul: gJudul, link: gLink, pdfs: gPdfs } : null,
       gratis_otomatis_ctwa: $('f-auto').checked, pesan_gratis: $('f-pesan-gratis').value, pesan_pengantar: $('f-pengantar').value,
       qc_group_jid: $('f-qc').value.trim(), recap_group_jid: $('f-recap').value.trim(),
       product_knowledge: $('f-knowledge').value, persona_cs_nama: $('f-persona').value.trim(), persona_cs_gaya: $('f-gaya').value.trim(),
@@ -255,7 +296,7 @@
     try {
       await api('/api/products', { method: 'POST', body: { action: 'simpan', product: data } });
       tutupModal(); await muat();
-      const tanpaLink = paket.filter(x => !String(x.link || '').trim() && !String(x.pdf || '').trim()).length;
+      const tanpaLink = paket.filter(x => !String(x.link || '').trim() && !(x.pdfs || []).some(f => String(f.url || '').trim())).length;
       toast(tanpaLink ? `Tersimpan. ${tanpaLink} paket belum ada link / PDF-nya.` : '✅ Produk tersimpan');
     } catch (err) { toast(err.message, true); }
     $('simpan').disabled = false; $('simpan').textContent = 'Simpan';

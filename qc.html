@@ -115,7 +115,7 @@
     try {
       const r = await api('/api/qc', { method: 'POST', body: { action: b.dataset.aksi, id: card.dataset.id, note: card.querySelector('[data-note]')?.value || '' } });
       if (b.dataset.aksi === 'approve') {
-        r.kirim?.status === 'terkirim' ? toast('✅ ACC, link terkirim ke customer') : toast(`ACC, tapi link belum terkirim: ${r.kirim?.error || '-'}. Dicoba lagi otomatis.`, true);
+        r.kirim?.status === 'terkirim' ? toast('✅ ACC, ebook terkirim ke customer') : r.kirim?.sebagian ? toast(`✅ ACC. ${r.kirim.error}.`) : toast(`ACC, tapi ebook belum terkirim: ${r.kirim?.error || '-'}. Dicoba lagi otomatis.`, true);
       } else toast('Ditolak, customer sudah diberi tahu');
       await muat();
     } catch (err) {

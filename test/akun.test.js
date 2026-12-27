@@ -271,3 +271,25 @@ test('ganti password: password lama wajib benar, sesi lain keluar', async () => 
   assert.strictEqual((await get(akun, { aksi: 'me' }, c2)).login, false, 'sesi lain keluar');
   assert.strictEqual((await post(akun, { action: 'login', email: 'alam@adsy.test', password: 'baru-12345' })).ok, true);
 });
+
+test('simpan produk: banyak PDF dirapikan; data lama pdf tunggal jadi pdfs; batas 10 PDF paket & 3 PDF gratis', async () => {
+  dbPalsu();
+  const adsy = await setupAdsy();
+  const pdfs = n => Array.from({ length: n }, (_, i) => ({ url: `https://x.co/${i}.pdf`, nama: i ? '' : ' Bab 1 ' }));
+  let r = await post(products, { action: 'simpan', product: { id: P1, paket: [
+    { kode: 'A', nama: 'Paket 5', harga: 99000, pdfs: [...pdfs(2), { url: '' }, { url: 'https://drive.google.com/file/d/1AbCdEfGhIjKlMn_op-Q/view' }] },
+    { kode: 'B', nama: 'Paket lama', harga: 1, pdf: 'https://x.co/lama.pdf' },
+  ], ebook_gratis: { judul: 'G', link: '', pdf: 'https://x.co/g.pdf' } } }, adsy);
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  assert.deepStrictEqual(r.product.paket[0].pdfs, [{ url: 'https://x.co/0.pdf', nama: 'Bab 1' }, { url: 'https://x.co/1.pdf', nama: '' }, { url: 'https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMn_op-Q', nama: '' }]);
+  assert.deepStrictEqual(r.product.paket[1].pdfs, [{ url: 'https://x.co/lama.pdf', nama: '' }]);
+  assert.strictEqual(r.product.paket[1].pdf, undefined);
+  assert.deepStrictEqual(r.product.ebook_gratis, { judul: 'G', link: '', pdfs: [{ url: 'https://x.co/g.pdf', nama: '' }] });
+
+  r = await post(products, { action: 'simpan', product: { id: P1, paket: [{ kode: 'A', nama: 'X', harga: 1, pdfs: pdfs(11) }] } }, adsy);
+  assert.strictEqual(r.code, 400); assert.match(r.error, /maksimal 10 PDF/);
+  r = await post(products, { action: 'simpan', product: { id: P1, ebook_gratis: { judul: 'G', pdfs: pdfs(4) } } }, adsy);
+  assert.strictEqual(r.code, 400); assert.match(r.error, /maksimal 3 PDF/);
+  r = await post(products, { action: 'simpan', product: { id: P1, paket: [{ kode: 'A', nama: 'X', harga: 1, pdfs: [{ url: 'http://x.co/a.pdf' }] }] } }, adsy);
+  assert.strictEqual(r.code, 400); assert.match(r.error, /harus https/);
+});
