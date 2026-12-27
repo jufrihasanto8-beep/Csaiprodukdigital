@@ -20,6 +20,7 @@ function buildPrompt(product, customer, conv) {
   if (s.ditolak_at && !s.awaiting_qc) konteks += `\n- Pembayaran terakhir customer DITOLAK tim (transfer belum masuk). Kalau ditanya, minta customer cek lagi transfernya atau hubungi admin; jangan janji apa-apa.`;
   if (s.gratis_terkirim_at) konteks += `\n- Link ebook gratis "${gratis || '-'}" SUDAH dikirim. Jangan tulis [KIRIM_GRATIS] lagi.`;
   if (conv?.sumber === 'ctwa') konteks += `\n- Customer datang dari iklan Click-to-WhatsApp.`;
+  if (conv?.sumber === 'manual') konteks += `\n- Customer ini ditambahkan manual oleh tim dan kita yang menyapa duluan (pesan pertama di chat ini dari kita).${s.paket_minat ? ` Dia tertarik ${s.paket_minat}.` : ''} Lanjutkan dengan ramah, jangan memaksa.`;
 
   if (afterSales) return promptAfterSales({ product, customer, conv, csNama, gaya, konteks });
 

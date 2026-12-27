@@ -12,6 +12,9 @@
  *  GET ?aksi=closing-info&id=<conv>             → produk + paket, bukti TF pending & order lunas di chat ini
  *  POST {action:'closing', conv_id, product_id, paket, total, catatan, kirim, pakai_order, paksa}
  *                                                → closing manual: order langsung lunas (owner & CS)
+ *  GET ?aksi=produk-lead                        → produk yang punya nomor WA (untuk lead manual)
+ *  POST {action:'lead-manual', product_id, paket?, nama, nomor, pesan?}
+ *                                                → bot menyapa 1 lead baru (owner & CS); nomor lama dilewati
  *  POST {action:'ganti-produk', conv_id, product_id} → pilih produk percakapan (nomor yang sama dipakai banyak produk)
  *  POST {action:'pelanggan-simpan', customer_id, nama, catatan}
  *  POST {action:'followup-produk', product_id, aktif}  (owner)
@@ -27,6 +30,7 @@ const { hapusPenanda } = require('./_lib/markers');
 const fu = require('./followup');
 const { katalogKirim, kirimManual } = require('./_lib/kirim-manual');
 const { infoClosing, closingManual } = require('./_lib/closing-manual');
+const { tambahLead, produkLead } = require('./_lib/lead-manual');
 
 const AI_MODEL = process.env.AI_MODEL || 'claude-haiku-5-5';
 
@@ -44,6 +48,7 @@ module.exports = async (req, res) => {
         case 'closing': return res.status(200).json(await D.closing(W, q));
         case 'followup': return res.status(200).json(await D.followup(W, q, fu));
         case 'katalog-kirim': return res.status(200).json({ produk: await katalogKirim(W) });
+        case 'produk-lead': return res.status(200).json({ produk: await produkLead(W) });
         case 'closing-info': {
           const conv = await D.ambilConv(W, q.id);
           if (!conv) return res.status(404).json({ error: 'Percakapan tidak ditemukan' });
@@ -81,6 +86,17 @@ module.exports = async (req, res) => {
       const r = await sbPatch('products', `?id=eq.${b.product_id}&workspace_id=eq.${W}`, { followup_aktif: !!b.aktif });
       if (!r.length) return res.status(404).json({ error: 'Produk tidak ditemukan' });
       return res.status(200).json({ ok: true, followup_aktif: r[0].followup_aktif });
+    }
+
+    if (b.action === 'lead-manual') {
+      // Menyapa lewat WA → workspace harus aktif
+      if (tolakKalauBelumAktif(s, res)) return;
+      try {
+        return res.status(200).json(await tambahLead({ W, b, user: s.user }));
+      } catch (e) {
+        if (e.status) return res.status(e.status).json({ error: e.message });
+        throw e;
+      }
     }
 
     // Aksi percakapan

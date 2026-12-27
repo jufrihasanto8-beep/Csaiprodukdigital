@@ -5,8 +5,8 @@
 <link rel="icon" type="image/png" href="img/logo-adsy.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Percakapan · Botwa Digital</title>
-<link rel="stylesheet" href="css/percakapan.css?v=20261227e">
-<link rel="stylesheet" href="css/botwa-digital.css?v=20261227e">
+<link rel="stylesheet" href="css/percakapan.css?v=20261227f">
+<link rel="stylesheet" href="css/botwa-digital.css?v=20261227f">
 <style>
 /* Tambahan kecil untuk versi produk digital */
 .ctag.closing{background:rgba(168,85,247,.12);color:#c4b5fd;font-weight:600}
@@ -71,6 +71,7 @@ body.light .cm-save{color:#2563eb}
     <div id="inbox">
       <div class="inbox-header">
         <div class="inbox-title">INBOX <span class="inbox-count" id="inbox-count">0</span></div>
+        <button class="tool-pill" type="button" id="btn-lead" title="Tambah lead manual: bot menyapa duluan">➕ Lead manual</button>
       </div>
       <div id="conv-list"><div class="empty-inbox">Memuat...</div></div>
     </div>
@@ -184,10 +185,11 @@ body.light .cm-save{color:#2563eb}
   </div>
 </div>
 
-<script src="js/theme.js?v=20261227e"></script>
-<script src="js/admin.js?v=20261227e"></script>
-<script src="js/kirim-produk.js?v=20261227e"></script>
-<script src="js/closing-manual.js?v=20261227e"></script>
+<script src="js/theme.js?v=20261227f"></script>
+<script src="js/admin.js?v=20261227f"></script>
+<script src="js/kirim-produk.js?v=20261227f"></script>
+<script src="js/closing-manual.js?v=20261227f"></script>
+<script src="js/lead-manual.js?v=20261227f"></script>
 <script>
 {
   nav('percakapan.html');
@@ -204,7 +206,7 @@ body.light .cm-save{color:#2563eb}
     const h = Math.floor(m / 60); if (h < 24) return h + ' jam lalu';
     return Math.floor(h / 24) + ' hari lalu';
   }
-  const SUMBER = { ctwa: 'Iklan CTWA', form: 'Form order', inbound: 'Chat langsung' };
+  const SUMBER = { ctwa: 'Iklan CTWA', form: 'Form order', inbound: 'Chat langsung', manual: 'Lead manual' };
 
   function jamTanggal() {
     if (!$('th-datetime')) return;   // halaman sudah diganti layar "menunggu persetujuan"
@@ -474,6 +476,7 @@ body.light .cm-save{color:#2563eb}
     bukaClosing(data.conv.id, { nama: data.customer?.nama || telp(data.customer?.wa_number), productId: data.product?.id,
       selesai: () => { pilih(data.conv.id).catch(() => {}); muatInbox().catch(() => {}); muatStats().catch(() => {}); } });
   };
+  $('btn-lead').onclick = () => bukaLeadManual({ productId: data?.product?.id, selesai: () => { muatInbox().catch(() => {}); muatStats().catch(() => {}); } });
   $('btn-greeting').onclick = () => {
     if (!data) return toast('Pilih percakapan dulu', true);
     const n = data.customer?.nama ? String(data.customer.nama).split(' ')[0] : '';
