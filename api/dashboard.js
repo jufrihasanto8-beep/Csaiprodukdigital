@@ -7,6 +7,7 @@
  *  POST {action:'ai', conv_id, aktif}            → AI ON/OFF per chat (ON = keluar dari eskalasi)
  *  POST {action:'selesai' | 'buka', conv_id}     → tutup / buka lagi percakapan
  *  POST {action:'saran-ai', conv_id}             → saran balasan dari AI (tidak dikirim)
+ *  POST {action:'ganti-produk', conv_id, product_id} → pilih produk percakapan (nomor yang sama dipakai banyak produk)
  *  POST {action:'pelanggan-simpan', customer_id, nama, catatan}
  *  POST {action:'followup-produk', product_id, aktif}  (owner)
  */
@@ -90,6 +91,21 @@ module.exports = async (req, res) => {
     if (b.action === 'selesai' || b.action === 'buka') {
       const c = await ubah({ status: b.action === 'selesai' ? 'selesai' : 'aktif' });
       return res.status(200).json({ ok: true, status: c.status });
+    }
+
+    // Nomor dipakai banyak produk: CS memilih / mengganti produk percakapan ini
+    if (b.action === 'ganti-produk') {
+      if (!D.UUID.test(b.product_id || '')) return res.status(400).json({ error: 'product_id tidak valid' });
+      const [[baru], [lama]] = await Promise.all([
+        sbGet('products', `?id=eq.${b.product_id}&workspace_id=eq.${W}&select=id,nama,wa_session_id&limit=1`),
+        sbGet('products', `?id=eq.${conv.product_id}&workspace_id=eq.${W}&select=id,nama,wa_session_id&limit=1`),
+      ]);
+      if (!baru) return res.status(404).json({ error: 'Produk tidak ditemukan' });
+      if (lama?.wa_session_id && baru.wa_session_id !== lama.wa_session_id) return res.status(400).json({ error: 'Produk itu memakai nomor WA lain' });
+      if (conv.state?.awaiting_qc) return res.status(409).json({ error: 'Ada order yang sedang dicek, produk tidak bisa diganti dulu' });
+      const c = await ubah({ product_id: baru.id, state: { ...(conv.state || {}), produk_pasti: true } });
+      await simpanPesan(conv.id, 'sistem', `Produk percakapan: ${baru.nama} (dipilih ${s.user.nama})`);
+      return res.status(200).json({ ok: true, product_id: c.product_id });
     }
 
     if (b.action === 'kirim') {

@@ -2,18 +2,26 @@
 
 Botwa Digital memakai salinan gateway Baileys Botwa yang berjalan terpisah. Ebook dikirim sebagai **link** (teks biasa) lewat endpoint `/send`. Yang perlu: env gateway di Vercel + cron.
 
-## 1. Nomor WA: Hubungkan WA dari dashboard
+## 1. Nomor WA: hubungkan sekali, pakai untuk banyak produk
 Gateway produk digital sudah terpisah dari Botwa (pm2 `prodig-gateway` di VPS, port 3300, daemon pm2 sendiri `pm2-prodig`).
-Nomor WA dipasang owner workspace sendiri di **Pengaturan → Hubungkan WA** (scan QR). Tidak perlu ubah file di VPS per nomor.
+Owner workspace menambah nomor di **Pengaturan → Connect WhatsApp** (scan QR sekali), lalu memilih nomor itu di tiap produk. Tidak perlu ubah file di VPS per nomor. Butuh `sql/migrasi-005-satu-nomor-banyak-produk.sql` (tabel `wa_nomor`, kolom `products.wa_nomor_id` dan `products.ctwa_ad_ids`; sesi produk lama dipindah otomatis ke daftar nomor).
 
 Env Vercel yang wajib:
 - `BAILEYS_URL` = alamat gateway produk digital (mis. `http://<ip-vps>:3300`, tanpa garis miring di akhir).
 - `WEBHOOK_SECRET` = sama persis dengan `PRODIG_GATEWAY_SECRET` di VPS. Dipakai untuk semua panggilan ke gateway dan untuk cek webhook masuk.
 - `WA_WEBHOOK_URL` (opsional) = tujuan webhook per sesi. Kosong = default gateway (`https://csprodig.com/api/webhook`).
 
-Alur: dashboard → `/api/wa` (login, owner) → gateway `/session/start` (session id dibuat server, `pd_xxx`, disimpan di produk) → QR diambil server lewat `/qr-data/:id` → status `/session/status/:id`. Putuskan → `/session/stop` dengan `remove: true`, lalu session id dilepas dari produk. Secret tidak pernah dikirim ke browser.
+Alur: dashboard → `/api/wa` (login, owner) → gateway `/session/start` (session id dibuat server, `pd_xxx`, disimpan di `wa_nomor`) → QR diambil server lewat `/qr-data/:id` → status `/session/status/:id`. Produk yang memilih nomor itu mendapat salinan session id di `products.wa_session_id` (dipakai untuk kirim). Putuskan → `/session/stop` dengan `remove: true`, nomor & produk tetap tercatat dan bisa scan ulang. Hapus nomor → sesi berhenti dan nomor dilepas dari semua produk. Secret tidak pernah dikirim ke browser.
 
-Sesi QR yang belum di-scan dibatalkan otomatis: di dashboard setelah 5 menit atau waktu tab ditutup, dan oleh cron `/api/followup` kalau masih menunggu scan lebih dari 10 menit (butuh `sql/migrasi-003-wa-qr.sql`).
+Chat masuk ke nomor yang dipakai beberapa produk dipasangkan ke produk lewat (`api/_lib/rute.js`):
+1. ID iklan CTWA (`referral.ad_id`) yang diisi di produk,
+2. percakapan customer yang sudah jelas produknya (termasuk dari form order ADSY),
+3. order terakhir customer,
+4. kalau belum ketahuan: AI pegang katalog semua produk nomor itu, menebak atau bertanya, lalu menulis `[PRODUK:n]`. Selama belum pasti tidak ada link order, ebook gratis atau follow-up. CS bisa memilih produk di Percakapan.
+
+Satu session hanya boleh dipakai satu workspace (dicek di `/api/products` dan `/api/superadmin`).
+
+QR yang belum di-scan dibatalkan otomatis: di dashboard setelah 5 menit atau waktu tab ditutup, dan oleh cron `/api/followup` kalau masih menunggu scan lebih dari 10 menit. Nomor baru yang belum pernah tersambung dan belum dipakai produk ikut dihapus.
 
 Superadmin masih bisa mengisi WA session id manual di halaman Semua Workspace kalau perlu.
 

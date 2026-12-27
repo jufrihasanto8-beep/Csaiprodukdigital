@@ -36,7 +36,7 @@
     <div class="section-action">
       <div>
         <div class="section-title">Katalog Produk Digital</div>
-        <div class="section-desc">1 produk = 1 nomor WA. Order berbayar masuk dari order ADSY lewat kode produk.</div>
+        <div class="section-desc">Satu nomor WA bisa dipakai beberapa produk. Order berbayar masuk dari order ADSY lewat kode produk.</div>
       </div>
       <button class="btn-primary" type="button" id="tambah">+ Tambah Produk</button>
     </div>
@@ -88,9 +88,13 @@
         </div>
         <div class="form-row">
           <div class="form-group"><label for="f-kode">Kode Produk di Order ADSY</label><input id="f-kode" placeholder="sama persis dengan di order ADSY"></div>
-          <div class="form-group"><label for="f-session">WA Session ID (VPS)</label><input id="f-session" placeholder="nama session worker di VPS">
-            <div class="hint" id="hint-session" hidden>Nomor WA dipasang admin platform. Hubungi admin untuk menyambungkan nomor.</div></div>
+          <div class="form-group"><label for="f-nomor">Nomor WA</label><select id="f-nomor"><option value="">Belum pakai nomor</option></select>
+            <div class="hint">Nomor dihubungkan sekali di <a href="workspace.html#wa">Pengaturan → Connect WhatsApp</a>, lalu dipilih di sini. Satu nomor boleh dipakai beberapa produk.</div></div>
         </div>
+        <div class="form-group"><label for="f-adids">ID iklan CTWA</label><input id="f-adids" placeholder="mis. 120212345678900123, 120212345678900456">
+          <div class="hint">Chat yang datang dari iklan ini otomatis pakai knowledge produk ini. Penting kalau satu nomor dipakai beberapa produk. ID iklan ada di Meta Ads Manager, pisahkan dengan koma.</div></div>
+        <div class="form-group" id="g-session" hidden><label for="f-session">WA Session ID (VPS, khusus admin platform)</label><input id="f-session" placeholder="nama session worker di VPS">
+          <div class="hint">Dipakai kalau tidak memilih Nomor WA di atas.</div></div>
         <div class="form-group"><label for="f-linkorder">Link Form Order ADSY</label><input id="f-linkorder" type="url" placeholder="https://orderadsy.vercel.app/...">
           <div class="hint">Dikirim bot ke lead CTWA yang mau beli.</div></div>
         <div class="form-group"><label for="f-knowledge">Product Knowledge (info lengkap untuk AI)</label>
@@ -154,6 +158,10 @@
   nav('produk.html');
   const $ = id => document.getElementById(id);
   let produk = [], p = null, paket = [], filter = 'semua';
+  let nomorWA = [];
+  const labelNomor = n => n.label ? `${n.label}${n.nomor ? ' (+' + n.nomor + ')' : ''}` : (n.nomor ? '+' + n.nomor : 'Nomor WA');
+  const nomorDariProduk = x => nomorWA.find(n => n.id === x.wa_nomor_id) || (x.wa_session_id ? nomorWA.find(n => (n.produk || []).some(q => q.id === x.id)) : null) || null;
+  const namaNomorProduk = x => { const n = nomorDariProduk(x); return n ? labelNomor(n) : (x.wa_session_id ? 'dipasang' : 'belum'); };
   const kosong = () => ({ nama: '', aktif: true,
     paket: [{ kode: 'A', nama: 'Paket 5 Resep', harga: 99000, link: '', prioritas: true }],
     ebook_gratis: null, gratis_otomatis_ctwa: true,
@@ -175,7 +183,7 @@
         </div>
         <div class="prod-body">
           <div class="prod-meta">Kode order ADSY: <span>${esc(x.kode_orderadsy || '-')}</span></div>
-          <div class="prod-meta">Nomor WA: <span>${x.wa_session_id ? 'dipasang' : 'belum'}</span> · <a href="workspace.html">${isOwner() ? 'hubungkan / cek di Pengaturan' : 'cek di Pengaturan'}</a></div>
+          <div class="prod-meta">Nomor WA: <span>${esc(namaNomorProduk(x))}</span>${(x.ctwa_ad_ids || []).length ? ` · ${x.ctwa_ad_ids.length} iklan CTWA` : ''} · <a href="workspace.html#wa">${isOwner() ? 'hubungkan / cek di Pengaturan' : 'cek di Pengaturan'}</a></div>
           <div class="prod-meta">Ebook gratis: <span>${x.ebook_gratis?.link || jmlPdf(x.ebook_gratis) ? esc(x.ebook_gratis.judul || 'ada') + (jmlPdf(x.ebook_gratis) ? ` (${jmlPdf(x.ebook_gratis)} PDF)` : '') : 'belum diisi'}</span>${x.gratis_otomatis_ctwa && (x.ebook_gratis?.link || jmlPdf(x.ebook_gratis)) ? ' · otomatis CTWA' : ''}</div>
           <div style="margin-top:8px">${pk.map(y => `<span class="pk-chip${y.prioritas ? ' utama' : ''}${y.link || jmlPdf(y) ? '' : ' tanpa-link'}">${y.prioritas ? '⭐ ' : ''}${esc(y.kode || '')} ${esc(y.nama || '')} = ${rp(y.harga)}${jmlPdf(y) ? ` · ${jmlPdf(y)} PDF` : ''}${y.link || jmlPdf(y) ? '' : ' · tanpa link'}</span>`).join('')}</div>
         </div>
@@ -190,8 +198,13 @@
     $('modal-title').textContent = prod.id ? `Edit: ${prod.nama}` : 'Tambah Produk';
     $('f-nama').value = prod.nama || ''; $('f-kode').value = prod.kode_orderadsy || ''; $('f-aktif').value = String(prod.aktif !== false);
     $('f-session').value = prod.wa_session_id || ''; $('f-linkorder').value = prod.link_order || '';
-    // WA session hanya bisa diubah superadmin; CS hanya bisa melihat
-    $('f-session').disabled = !isSuperadmin(); $('hint-session').hidden = isSuperadmin();
+    // Session id langsung hanya untuk superadmin; pemilik memilih nomor yang sudah dihubungkan
+    $('g-session').hidden = !isSuperadmin();
+    const nomorProd = nomorDariProduk(prod);
+    $('f-nomor').innerHTML = '<option value="">Belum pakai nomor</option>' + nomorWA.map(n =>
+      `<option value="${esc(n.id)}"${nomorProd && n.id === nomorProd.id ? ' selected' : ''}>${esc(labelNomor(n))}${n.status === 'connected' ? '' : ' (belum terhubung)'}</option>`).join('');
+    $('f-nomor').disabled = !isOwner();
+    $('f-adids').value = (prod.ctwa_ad_ids || []).join(', '); $('f-adids').disabled = !isOwner();
     $('simpan').hidden = !isOwner();
     $('g-judul').value = prod.ebook_gratis?.judul || ''; $('g-link').value = prod.ebook_gratis?.link || '';
     gratisPdfs = pdfAwal(prod.ebook_gratis); gambarPdfGratis();
@@ -286,7 +299,9 @@
     const gPdfs = gratisPdfs.map(f => ({ url: f.url.trim(), nama: f.nama.trim() })).filter(f => f.url);
     const data = {
       id: p?.id, nama: $('f-nama').value.trim(), kode_orderadsy: $('f-kode').value.trim(), aktif: $('f-aktif').value === 'true',
-      ...(isSuperadmin() ? { wa_session_id: $('f-session').value.trim() } : {}), link_order: $('f-linkorder').value.trim(), paket,
+      ...(isSuperadmin() && $('f-session').value.trim() !== (p?.wa_session_id || '') ? { wa_session_id: $('f-session').value.trim() } : {}),
+      ...(($('f-nomor').value || null) !== (nomorDariProduk(p || {})?.id || null) ? { wa_nomor_id: $('f-nomor').value || null } : {}),
+      ctwa_ad_ids: $('f-adids').value, link_order: $('f-linkorder').value.trim(), paket,
       ebook_gratis: (gJudul || gLink || gPdfs.length) ? { judul: gJudul, link: gLink, pdfs: gPdfs } : null,
       gratis_otomatis_ctwa: $('f-auto').checked, pesan_gratis: $('f-pesan-gratis').value, pesan_pengantar: $('f-pengantar').value,
       qc_group_jid: $('f-qc').value.trim(), recap_group_jid: $('f-recap').value.trim(),
@@ -341,7 +356,11 @@
     document.querySelectorAll('.kb-section').forEach(x => x.classList.toggle('active', x.id === 'sec-' + b.dataset.kb));
   });
 
-  async function muat() { $('tambah').hidden = !isOwner(); produk = await api('/api/products'); gambarGrid(); gambarSOP(); }
+  async function muat() {
+    $('tambah').hidden = !isOwner();
+    [produk, nomorWA] = await Promise.all([api('/api/products'), api('/api/wa?aksi=status').then(d => d.nomor || []).catch(() => [])]);
+    gambarGrid(); gambarSOP();
+  }
   mulai(muat);
 }
 </script>

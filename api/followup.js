@@ -8,7 +8,7 @@
  *    - dingin            : belum dapat gratis & belum beli (jeda 2 jam)
  *    Tidak di-FU: order sedang dicek, sudah pernah beli, batal.
  *    Hanya kalau pesan terakhir dari bot (customer tidak sedang menunggu jawaban).
- * 3. Matikan sesi QR Hubungkan WA yang ditinggal (belum di-scan > 10 menit).
+ * 3. Matikan QR nomor WA yang ditinggal (belum di-scan > 10 menit).
  * Workspace yang pending / disuspend dilewati (tidak kirim apa pun).
  */
 const crypto = require('crypto');
@@ -34,6 +34,7 @@ function tahapFU(state, conv = {}) {
   // CS sudah ambil alih / AI dimatikan / percakapan ditutup → tidak di-FU otomatis
   if (conv.status === 'eskalasi' || conv.status === 'selesai' || conv.ai_aktif === false) return null;
   if (state.is_cancelled || state.awaiting_qc || state.order_terakhir_at) return null;
+  if (state.produk_pasti === false) return null;   // nomor banyak produk, belum jelas produknya
   if (state.gratis_terkirim_at) return 'gratis_belum_beli';
   return 'dingin';
 }

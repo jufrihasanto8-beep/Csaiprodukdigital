@@ -3,6 +3,7 @@
  *  GET                                                 → semua workspace + pemilik + produk
  *  POST {action:'status', workspace_id, status}        → aktif | suspend | pending
  *  POST {action:'set-session', product_id, wa_session_id} → pasang nomor WA (session VPS) ke produk workspace mana pun
+ *                                                           (session boleh dipakai banyak produk, tapi satu workspace saja)
  *  POST {action:'reset-password', workspace_id}       → password sementara untuk owner yang lupa (tampil sekali, sesi lamanya keluar)
  *
  *  WA session id hanya bisa diisi superadmin, karena session dibuat di VPS milik platform.
@@ -10,6 +11,7 @@
  */
 const { sbGet, sbPatch, sbDelete, bacaBody } = require('./_lib/helpers');
 const A = require('./_lib/auth');
+const { cekSesiWorkspace } = require('./_lib/rute');
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const STATUS = ['aktif', 'suspend', 'pending'];
@@ -53,8 +55,17 @@ module.exports = async (req, res) => {
     if (b.action === 'set-session') {
       if (!UUID.test(b.product_id || '')) return res.status(400).json({ error: 'product_id tidak valid' });
       const sesi = String(b.wa_session_id || '').trim().slice(0, 100) || null;
+      const [prod] = await sbGet('products', `?id=eq.${b.product_id}&select=id,workspace_id&limit=1`);
+      if (!prod) return res.status(404).json({ error: 'Produk tidak ditemukan' });
+      let nomorId = null;
+      if (sesi) {
+        // Satu session boleh dipakai banyak produk, tapi hanya di satu workspace
+        const c = await cekSesiWorkspace(sesi, prod.workspace_id, prod.id);
+        if (!c.boleh) return res.status(409).json({ error: 'WA session id ini sudah dipakai workspace lain' });
+        nomorId = c.nomor?.id || null;
+      }
       try {
-        const r = await sbPatch('products', `?id=eq.${b.product_id}`, { wa_session_id: sesi });
+        const r = await sbPatch('products', `?id=eq.${b.product_id}`, { wa_session_id: sesi, wa_nomor_id: nomorId });
         if (!r.length) return res.status(404).json({ error: 'Produk tidak ditemukan' });
         return res.status(200).json({ ok: true, product: { id: r[0].id, wa_session_id: r[0].wa_session_id } });
       } catch (e) {

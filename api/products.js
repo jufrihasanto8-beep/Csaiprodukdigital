@@ -1,18 +1,29 @@
 /**
  * Produk (dashboard, login). Lihat: owner & CS. Simpan/hapus: owner.
- *  Semua dibatasi workspace yang login. WA session id hanya bisa diubah superadmin (lihat api/superadmin.js).
+ *  Semua dibatasi workspace yang login. Nomor WA dipilih lewat wa_nomor_id (nomor milik workspace yang sama);
+ *  wa_session_id ikut diisi dari nomor itu. Mengisi wa_session_id langsung hanya bisa superadmin.
+ *  ctwa_ad_ids: ID iklan CTWA yang chat-nya otomatis pakai knowledge produk ini (unik per workspace).
  *  GET                              → daftar produk
  *  POST {action:'simpan', product}  → insert / update
  *  POST {action:'hapus', id}
  */
 const { sbGet, sbPost, sbPatch, sbDelete, bacaBody } = require('./_lib/helpers');
 const { wajibLogin } = require('./_lib/auth');
+const { cekSesiWorkspace } = require('./_lib/rute');
 const { linkAman, pdfAman, MAKS_PDF_PAKET, MAKS_PDF_GRATIS } = require('./_lib/paket');
 
 const KOLOM = ['nama', 'kode_orderadsy', 'aktif', 'wa_session_id', 'paket', 'link_order', 'ebook_gratis',
   'gratis_otomatis_ctwa', 'pesan_gratis', 'pesan_pengantar', 'qc_group_jid', 'recap_group_jid',
-  'product_knowledge', 'persona_cs_nama', 'persona_cs_gaya', 'ai_provider', 'ai_api_key'];
+  'product_knowledge', 'persona_cs_nama', 'persona_cs_gaya', 'ai_provider', 'ai_api_key', 'wa_nomor_id', 'ctwa_ad_ids'];
 const UUID = /^[0-9a-f-]{36}$/i;
+const AD_ID = /^[A-Za-z0-9_.:-]{1,64}$/;
+const MAKS_AD_ID = 50;
+
+/* "123, 456\n789" atau ['123','456'] → ['123','456','789'] (unik, tanpa spasi) */
+function bersihAdIds(v) {
+  const mentah = Array.isArray(v) ? v : String(v || '').split(/[\s,;]+/);
+  return [...new Set(mentah.map(x => String(x || '').trim()).filter(Boolean))];
+}
 
 /* PDF dari form: pdfs [{url, nama}] (baru) atau pdf 'https://...' (lama). Baris kosong dibuang. */
 function bersihPdf(x) {
@@ -50,7 +61,14 @@ function bersihkan(p) {
     const { pdf, ...sisa } = out.ebook_gratis;
     out.ebook_gratis = { ...sisa, pdfs: pdfs.map(f => ({ ...f, url: pdfAman(f.url) || f.url })) };
   }
-  for (const k of ['kode_orderadsy', 'wa_session_id', 'ai_api_key', 'ai_provider', 'qc_group_jid', 'recap_group_jid', 'link_order']) {
+  if ('ctwa_ad_ids' in out) {
+    out.ctwa_ad_ids = bersihAdIds(out.ctwa_ad_ids);
+    if (out.ctwa_ad_ids.length > MAKS_AD_ID) salah.push(`ID iklan CTWA maksimal ${MAKS_AD_ID}`);
+    const jelek = out.ctwa_ad_ids.filter(x => !AD_ID.test(x));
+    if (jelek.length) salah.push(`ID iklan CTWA tidak valid: ${jelek.slice(0, 3).join(', ')}`);
+  }
+  if ('wa_nomor_id' in out && out.wa_nomor_id && !UUID.test(String(out.wa_nomor_id))) salah.push('nomor WA tidak valid');
+  for (const k of ['wa_nomor_id', 'kode_orderadsy', 'wa_session_id', 'ai_api_key', 'ai_provider', 'qc_group_jid', 'recap_group_jid', 'link_order']) {
     if (k in out && !String(out[k] || '').trim()) out[k] = null;
     else if (k in out && typeof out[k] === 'string') out[k] = out[k].trim();
   }
@@ -71,8 +89,26 @@ module.exports = async (req, res) => {
       const { data, salah } = bersihkan(b.product || {});
       if (salah.length) return res.status(400).json({ error: salah.join('; ') });
       if (data.ai_api_key === '••••') delete data.ai_api_key;
-      // Nomor WA (session VPS) dipasang superadmin; pemilik biasa tidak bisa mengubahnya
+      // Session VPS diisi dari nomor WA milik workspace; mengisi session id langsung hanya superadmin
       if (!s.user.is_superadmin) delete data.wa_session_id;
+      else if (data.wa_session_id && !(await cekSesiWorkspace(data.wa_session_id, W, b.product?.id)).boleh) {
+        return res.status(409).json({ error: 'WA session id ini sudah dipakai workspace lain' });
+      }
+      if ('wa_nomor_id' in data) {
+        if (data.wa_nomor_id) {
+          const [n] = await sbGet('wa_nomor', `?id=eq.${data.wa_nomor_id}&workspace_id=eq.${W}&limit=1`);
+          if (!n) return res.status(400).json({ error: 'Nomor WA tidak ditemukan di workspace ini' });
+          data.wa_session_id = n.session_id;
+        } else if (!('wa_session_id' in data)) data.wa_session_id = null;
+      }
+      if (data.ctwa_ad_ids?.length) {
+        const lain = await sbGet('products', `?workspace_id=eq.${W}&select=id,nama,ctwa_ad_ids`);
+        for (const p of lain) {
+          if (p.id === b.product?.id) continue;
+          const sama = (p.ctwa_ad_ids || []).find(x => data.ctwa_ad_ids.includes(x));
+          if (sama) return res.status(400).json({ error: `ID iklan ${sama} sudah dipakai produk "${p.nama}"` });
+        }
+      }
       if (b.product?.id) {
         if (!UUID.test(b.product.id)) return res.status(400).json({ error: 'id tidak valid' });
         const r = await sbPatch('products', `?id=eq.${b.product.id}&workspace_id=eq.${W}`, data);
