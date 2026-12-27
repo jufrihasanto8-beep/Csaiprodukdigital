@@ -30,6 +30,9 @@ body.light .pk-tbl th{border-color:#e2e8f0}
 .check-row input{width:16px;height:16px}
 .qc-note{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12px;font-family:inherit;margin:0 16px 0;}
 .qc-warn{font-size:11px;padding:6px 10px;border-radius:8px;background:rgba(245,158,11,.1);color:#f59e0b;border:1px solid rgba(245,158,11,.25)}
+/* Sidebar ikut alur (bukan fixed), sama dengan override renderSidebar di Botwa. Tanpa ini menu menutupi konten di HP. */
+.app-layout{padding-left:0!important}
+#sidebar{position:relative!important;left:auto!important;top:auto!important;z-index:auto!important}
 @media(max-width:800px){
   .app-layout{flex-direction:column;height:auto;overflow:visible}
   #sidebar{width:100%;min-width:0;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center}
