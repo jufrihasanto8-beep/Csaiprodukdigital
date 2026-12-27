@@ -41,7 +41,21 @@ test('lead baru: bot menyapa duluan (outbound), percakapan sumber manual, balasa
 
   await post(webhook, { secret: 's', session_id: 'sess1', wa_number: '6281299998888', message: 'iya kak mau tanya', msg_id: 'lm1' });
   assert.strictEqual(db.conversations.filter(c => c.customer_id === conv.customer_id).length, 1, 'balasan masuk ke percakapan yang sama');
-  assert.match(aiPrompt.at(-1), /ditambahkan manual oleh tim[\s\S]*tertarik Paket 10/);
+  assert.match(aiPrompt.at(-1), /ditambahkan manual oleh tim[\s\S]*tertarik Paket 10[\s\S]*Sapaan pertama yang sudah kita kirim: "Halo kak Rina/);
+});
+
+test('sapaan ditulis AI pakai nama + produk + paket; AI ngaco → template cadangan', async () => {
+  const { kirim, adsy, setAI, aiPrompt } = await siap();
+  setAI('Halo kak Dewi 😊 Aku Sari dari Resep Jualan, kemarin kakak lihat Paket 10 ya? Mau aku bantu pilihin resep yang pas?');
+  const r = await post(dashboard, { action: 'lead-manual', product_id: P1, paket: 'B', nama: 'Dewi Lestari', nomor: '081277776666', pesan: 'Tanyain mau buat jualan atau di rumah' }, adsy);
+  assert.strictEqual(r.pakai_ai, true);
+  assert.match(kirim.at(-1).message, /^Halo kak Dewi 😊 Aku Sari/);
+  assert.match(aiPrompt.at(-1), /Tulis SATU pesan WhatsApp pembuka[\s\S]*Arahan[\s\S]*jualan atau di rumah/);
+  setAI('https://link-palsu.test');
+  const r2 = await post(dashboard, { action: 'lead-manual', product_id: P1, nama: 'Eko', nomor: '081255554444' }, adsy);
+  assert.strictEqual(r2.pakai_ai, false);
+  assert.match(kirim.at(-1).message, /^Halo kak Eko 👋 Aku Sari dari Resep Jualan/);
+  assert.ok(!/link-palsu/.test(kirim.at(-1).message));
 });
 
 test('nomor yang sudah punya percakapan / order dilewati, tidak disapa', async () => {

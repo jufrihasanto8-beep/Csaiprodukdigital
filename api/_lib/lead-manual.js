@@ -8,12 +8,18 @@
  *  - Nomor yang sudah punya percakapan / order di workspace ini dilewati (tidak disapa).
  *  - Sapaan dikirim dulu; customer + percakapan baru dibuat kalau sapaan berhasil,
  *    jadi lead yang gagal bisa dicoba lagi.
+ *  - Sapaan ditulis AI, beda-beda tiap orang (lebih natural dan tidak seragam = lebih aman dari blokir).
+ *    Template dari CS dipakai sebagai arahan, dan sebagai cadangan kalau AI gagal / key AI belum diisi.
  */
 const { sbGet, normalizeWA } = require('./helpers');
 const { cariAtauBuatCustomer, updateState, simpanPesan } = require('./customer');
 const { percakapanUntukProduk } = require('./rute');
 const { kirimTeks } = require('./send');
 const { cariPaket } = require('./paket');
+const { resolveAI, callClaude } = require('./ai');
+const { hapusPenanda } = require('./markers');
+
+const AI_MODEL = process.env.AI_MODEL || 'claude-haiku-5-5';
 
 const PESAN_LEAD = 'Halo kak {nama} 👋 Aku {cs} dari {produk}. Kemarin kakak sempat tertarik sama ebook {produk} ya? Ada yang mau ditanyakan dulu kak? 😊';
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -30,6 +36,30 @@ function isiPesan(tmpl, { nama, produk, paket, cs }) {
     .replace(/kak\s+(?=[👋,.!?])/g, 'kak ')
     .replace(/ {2,}/g, ' ')
     .trim();
+}
+
+/* Sapaan pembuka ditulis AI → teks, atau null (pakai template) */
+async function sapaanAI({ product, nama, paket, cs, arahan }) {
+  const ai = resolveAI(product);
+  if (!ai.key) return null;
+  const info = String(product.product_knowledge || '').replace(/\s+/g, ' ').slice(0, 1200);
+  const sistem = `Kamu ${cs}, CS WhatsApp produk digital (ebook) "${product.nama}". Tulis SATU pesan WhatsApp pembuka untuk calon pembeli yang belum pernah chat dan belum bayar. Kita yang menyapa duluan.
+- Bahasa Indonesia santai dan sopan, sapa "kak" + nama depannya, perkenalkan diri singkat sebagai ${cs} dari ${product.nama}.
+- 2–3 kalimat pendek, emoji secukupnya (maks 2). Akhiri dengan satu pertanyaan ringan yang mengajak membalas.
+- Variasikan susunan kalimat, jangan kaku seperti template, jangan seperti iklan massal.
+- JANGAN tulis harga, link, nomor rekening, diskon atau janji apa pun. Jangan pakai tanda kutip.
+- Tulis pesannya saja, tanpa penjelasan.
+${info ? `\nInfo produk (untuk konteks, jangan disalin panjang):\n${info}` : ''}
+${arahan ? `\nArahan / contoh gaya dari tim (boleh diubah susunannya):\n${arahan}` : ''}`;
+  const minta = `Nama calon pembeli: ${nama || '(tidak diketahui, sapa "kak" saja)'}${paket ? `\nDia tertarik: ${paket}` : ''}`;
+  try {
+    const teks = hapusPenanda(await callClaude(sistem, [{ role: 'user', content: minta }], AI_MODEL, ai.key, ai.base, ai.fallback))
+      .replace(/^["'“”]+|["'“”]+$/g, '').trim();
+    return teks && teks.length >= 10 && teks.length <= 600 ? teks : null;
+  } catch (e) {
+    console.error('[lead-manual] sapaan AI gagal:', e.message);
+    return null;
+  }
 }
 
 /* Produk yang bisa dipakai lead manual: yang sudah punya nomor WA */
@@ -63,7 +93,11 @@ async function tambahLead({ W, b, user }) {
     if (c || o) return { ok: false, lewati: true, alasan: o ? 'sudah pernah order' : 'sudah punya percakapan' };
   }
 
-  const pesan = isiPesan(b.pesan, { nama, produk: product.nama, paket: paket ? (paket.nama || paket.kode) : '', cs: product.persona_cs_nama || 'Sari' });  // sama dengan nama default di prompt AI
+  const cs = product.persona_cs_nama || 'Sari';   // sama dengan nama default di prompt AI
+  const paketNama = paket ? (paket.nama || paket.kode) : '';
+  const cadangan = isiPesan(b.pesan, { nama, produk: product.nama, paket: paketNama, cs });
+  const ai = await sapaanAI({ product, nama, paket: paketNama, cs, arahan: String(b.pesan || '').trim() ? cadangan : '' });
+  const pesan = ai || cadangan;
   try {
     await kirimTeks(product.wa_session_id, wa, pesan, true);
   } catch (e) {
@@ -74,9 +108,9 @@ async function tambahLead({ W, b, user }) {
   const { conv } = await percakapanUntukProduk({ W, customer, p: product, sumber: 'manual' });
   await simpanPesan(conv.id, 'sistem', `Lead manual ditambahkan oleh ${user?.nama || 'CS'}${paket ? ` · minat ${paket.nama || paket.kode}` : ''}`);
   await simpanPesan(conv.id, 'ai', pesan);
-  await updateState(conv.id, { produk_pasti: true, lead_manual_at: new Date().toISOString(), paket_minat: paket ? (paket.nama || paket.kode) : undefined },
+  await updateState(conv.id, { produk_pasti: true, lead_manual_at: new Date().toISOString(), sapa_lead: pesan.slice(0, 500), paket_minat: paket ? (paket.nama || paket.kode) : undefined },
     { status: 'aktif', sumber: 'manual', last_preview: pesan.slice(0, 200), last_role: 'ai' });
-  return { ok: true, conv_id: conv.id };
+  return { ok: true, conv_id: conv.id, pakai_ai: !!ai };
 }
 
 module.exports = { tambahLead, produkLead, isiPesan, PESAN_LEAD };

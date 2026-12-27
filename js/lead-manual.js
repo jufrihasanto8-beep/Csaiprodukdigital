@@ -1,7 +1,8 @@
 /**
  * Jendela "Tambah lead manual" di Percakapan (owner & CS).
  * bukaLeadManual({ selesai })
- *   - tempel nama + nomor (satu lead per baris), pilih produk, paket opsional, pesan sapaan bisa diubah
+ *   - tempel nama + nomor (satu lead per baris), pilih produk, paket opsional
+ *   - sapaan ditulis AI beda-beda tiap orang; kotak arahan opsional (juga jadi cadangan kalau AI gagal)
  *   - dikirim satu per satu dengan jeda acak JEDA_MIN–JEDA_MAX detik biar nomor bot tidak kena blokir
  *   - nomor yang sudah punya percakapan / order dilewati server
  * Butuh esc(), api(), toast() dari admin.js.
@@ -45,9 +46,9 @@
             <div class="form-group"><label for="ld-produk">Produk</label><select id="ld-produk"></select></div>
             <div class="form-group"><label for="ld-paket">Paket (opsional)</label><select id="ld-paket"></select></div>
           </div>
-          <div class="form-group"><label for="ld-pesan">Pesan sapaan</label>
-            <textarea id="ld-pesan" rows="3"></textarea>
-            <div class="hint">Bisa pakai {nama}, {produk}, {paket}, {cs}. Dikirim satu-satu dengan jeda ${JEDA_MIN}–${JEDA_MAX} detik biar nomor aman, jadi biarkan halaman ini terbuka sampai selesai. Nomor yang sudah pernah chat atau order dilewati.</div></div>
+          <div class="form-group"><label for="ld-pesan">Arahan sapaan (opsional)</label>
+            <textarea id="ld-pesan" rows="3" placeholder="${esc(PESAN)}"></textarea>
+            <div class="hint">Sapaan ditulis AI, beda-beda tiap orang pakai nama, produk dan paketnya. Isi kotak ini kalau mau ngarahin gaya / isinya; kalau AI gagal, isi kotak ini (atau contoh di atas) yang dikirim. Bisa pakai {nama}, {produk}, {paket}, {cs}. Dikirim satu-satu dengan jeda ${JEDA_MIN}–${JEDA_MAX} detik biar nomor aman, jadi biarkan halaman ini terbuka sampai selesai. Nomor yang sudah pernah chat atau order dilewati.</div></div>
           <div id="ld-hasil"></div>
         </div>
         <div class="modal-foot">
@@ -106,7 +107,7 @@
       try {
         const r = await api('/api/dashboard', { method: 'POST', body: { action: 'lead-manual', product_id: $l('#ld-produk').value,
           paket: $l('#ld-paket').value, nama: x.nama, nomor: x.nomor, pesan: $l('#ld-pesan').value } });
-        if (r.ok) { ok++; kirim = true; barisHasil(i, x, '✅ disapa', 'ok'); }
+        if (r.ok) { ok++; kirim = true; barisHasil(i, x, r.pakai_ai ? '✅ disapa (AI)' : '✅ disapa (template)', 'ok'); }
         else { lewat++; barisHasil(i, x, `dilewati: ${r.alasan}`, 'skip'); }
       } catch (e) { gagal++; barisHasil(i, x, `gagal: ${e.message}`, 'no'); }
       // Jeda hanya setelah benar-benar mengirim, dan tidak setelah lead terakhir
@@ -130,7 +131,6 @@
     if (!jalan) {
       $l('#ld-hasil').innerHTML = '';
       $l('#ld-batal').textContent = 'Batal';
-      if (!$l('#ld-pesan').value) $l('#ld-pesan').value = PESAN;
     }
     el.classList.add('open');
     if (jalan) return;
